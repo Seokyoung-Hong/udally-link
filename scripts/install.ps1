@@ -339,7 +339,7 @@ function UvInstall($kind) {
     $dir = Join-Path $env:LOCALAPPDATA 'udally-link'
     $ico = Join-Path $dir 'udally-link.ico'
     $py = Join-Path (& uv tool dir) 'udally-link\Scripts\python.exe'
-    & $py -c "import sys, tray; tray.image(tray.COLORS['online']).save(sys.argv[1], sizes=[(16, 16), (32, 32), (48, 48)])" $ico
+    & $py -c "import sys, tray; tray.image().save(sys.argv[1], sizes=[(16, 16), (32, 32), (48, 48)])" $ico
     function Shortcut($path) {
       $s = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
       $s.TargetPath = $conhost; $s.Arguments = $runArgs; $s.WindowStyle = 7; $s.IconLocation = $ico
