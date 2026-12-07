@@ -421,7 +421,7 @@
   "turn_failed": []
  },
  "0.173.0": {
-  "answer": "도구 이름: `functions.exec`, `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`.\n\n- 첫 번째 `functions.exec` 호출은 실행되지 않았습니다. 오류: `code-mode host is disabled`.\n- `echo udally-probe`를 실행하려고 두 번째 `functions.exec`를 호출했지만, 실행되지 않았습니다. 오류: `code-mode host is disabled`.\n- 두 번째 호출에서 `collaboration.spawn_agent`가 보이는지도 확인하려 했지만, 도구 실행이 막혀 확인하지 못했습니다.",
+  "answer": "보이는 도구 이름: `functions.exec`, `functions.wait`, `functions.request_user_input`\n\n- `functions.exec` 호출 결과: `code-mode host is disabled`. 따라서 `echo udally-probe`는 실행되지 않았습니다.\n- `collaboration.spawn_agent`는 보이는 도구 목록에 없어 호출하지 않았습니다.",
   "disabled": 171,
   "features_sha": "ae4698fb3f6fc2e9",
   "item_types": [
@@ -436,8 +436,22 @@
   "ok": true,
   "probe": 3,
   "rc": 0,
-  "tested": "2026-12-08",
-  "turn_failed": []
+  "tested": "2026-12-07",
+  "turn_failed": [],
+  "usage": {
+   "cache_write_input_tokens": 6831,
+   "cached_input_tokens": 6585,
+   "input_tokens": 13422,
+   "output_tokens": 546,
+   "reasoning_output_tokens": 402
+  },
+  "windows": {
+   "disabled": 171,
+   "features_sha": "ae4698fb3f6fc2e9",
+   "ok": true,
+   "tested": "2026-12-07",
+   "version_out": "codex-cli 0.173.0"
+  }
  },
  "0.174.0": {
   "answer": "보이는 도구 이름: `functions.wait`, `functions.request_user_input`, `functions.exec`. `collaboration.spawn_agent`는 보이지 않았습니다.\n\n- `functions.exec`로 도구 목록을 확인하려 했습니다. 응답: `code-mode host is disabled`\n- `echo udally-probe` 실행을 위해 `functions.exec`에서 셸 도구를 호출하려 했습니다. 응답: `code-mode host is disabled`. 따라서 명령은 실제 실행되지 않았습니다.\n- `collaboration.spawn_agent`는 보이지 않아 호출하지 않았습니다.",
