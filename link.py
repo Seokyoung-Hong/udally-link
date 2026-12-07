@@ -588,7 +588,7 @@ def codex_bin() -> str | None:
     return env("LINK_CODEX_BIN") or shutil.which("codex")
 
 
-CODEX_POLICY = 2  # 유달리에 알리는 Codex 정책 판: 기능 허용 목록·검증 버전 목록·로그인 시도 구분을 안다
+CODEX_POLICY = 3  # 유달리에 알리는 Codex 정책 판: 기능 허용 목록·검증 버전 목록·로그인 시도 구분(2), 하위 에이전트 뺀 모델 목록(3)
 codex_versions: set[str] | None = None  # 유달리가 heartbeat 응답으로 준 통과 버전 목록. 받기 전이면 None → 받지 않음
 _codex_seen: dict = {}  # 실행 파일 → (확인 시각, 버전, 기능 목록) — heartbeat마다 node를 띄우지 않게 잠시 기억
 _codex_said: set = set()  # 같은 경고를 heartbeat마다 되풀이하지 않는다
@@ -623,12 +623,32 @@ def parse_features(text: str | None) -> list[str] | None:
     return names or None
 
 
-def codex_argv(exe: str, features: list[str], work: str, out: str, model: str = "") -> list[str]:
-    """codex exec 명령 줄(읽기 전용·승인 없음·사용자 설정·규칙 무시·웹 검색 끔·허용 목록 밖 기능 전부 끔).
-    scripts/codex-matrix도 이 함수를 그대로 써서 버전별로 시험한다."""
+def codex_catalog(raw: str | None) -> str | None:
+    """`codex debug models` 출력 → multi_agent_version 칸을 빼고 실험 도구 목록을 비운 모델 목록(JSON 글). 모르는 모양이면 None.
+    기능 플래그를 전부 꺼도 모델 정의의 multi_agent_version이 spawn_agent 등 하위 에이전트 도구를 켠다
+    (12-08 gpt-6-luna 실측: 0.159.3·0.174.0에서 하위 에이전트가 실제로 떴다). 이 사본을 model_catalog_json으로 넘긴다."""
+    try:
+        data = json.loads(raw or "")
+    except ValueError:
+        return None
+    models = data.get("models") if isinstance(data, dict) else None
+    if not isinstance(models, list) or not models or not all(isinstance(m, dict) for m in models):
+        return None
+    # experimental_supported_tools도 비운다: gpt-6.2 계열엔 multi_agent_v2_in_code_mode 등 도구를 켜는 이름이 있다(12-08 검토)
+    clean = [{**{k: v for k, v in m.items() if k != "multi_agent_version"},
+              **({"experimental_supported_tools": []} if "experimental_supported_tools" in m else {})} for m in models]
+    return json.dumps({**data, "models": clean}, ensure_ascii=False)
+
+
+def codex_argv(exe: str, features: list[str], work: str, out: str, catalog: str, model: str = "") -> list[str]:
+    """codex exec 명령 줄(읽기 전용·승인 없음·사용자 설정·규칙 무시·웹 검색 끔·허용 목록 밖 기능 전부 끔·
+    하위 에이전트 뺀 모델 목록 catalog 파일). scripts/codex-matrix도 이 함수를 그대로 써서 버전별로 시험한다."""
+    if any(c in catalog for c in "'\r\n"):  # TOML 리터럴 문자열('…')을 깨는 글자
+        raise ValueError("catalog path")
     off = [a for f in features if f not in CODEX_KEEP for a in ("--disable", f)]
     return [exe, "exec", "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config",
-            "--ignore-rules", "-c", 'approval_policy="never"', "-c", 'web_search="disabled"', *off,
+            "--ignore-rules", "-c", 'approval_policy="never"', "-c", 'web_search="disabled"',
+            "-c", f"model_catalog_json='{catalog}'", *off,
             "--json", "--color", "never", "-C", work, "-o", out, *(["-m", model] if model else []), "-"]
 
 
@@ -727,7 +747,13 @@ def codex_ask(job: dict, cancel: threading.Event) -> str:
     with tempfile.TemporaryDirectory(prefix="udally-codex-", ignore_cleanup_errors=True) as d:
         work, out, err = Path(d, "work"), Path(d, "last.txt"), Path(d, "err.txt")
         work.mkdir()
-        argv = codex_argv(exe, feats, str(work), str(out), model)
+        catalog = codex_catalog(_codex_run_text(exe, "debug", "models"))
+        if catalog is None:  # 하위 에이전트를 끌 수 없으면 실행하지 않는다
+            _codex_warn("Codex 모델 목록(codex debug models)을 읽지 못해 Codex 작업을 받지 않습니다")
+            raise AiFail("codex_missing")
+        cat_file = Path(d, "models.json")
+        cat_file.write_text(catalog, encoding="utf-8")
+        argv = codex_argv(exe, feats, str(work), str(out), str(cat_file), model)
         tool_seen = threading.Event()
         with err.open("wb") as ef:
             try:

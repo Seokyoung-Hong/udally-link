@@ -331,6 +331,12 @@ if sys.argv[1:3] == ["features", "list"]:
           "code_mode_host            stable             true\nsecret_auth_storage       stable             true\n"
           "sqlite                    removed            true\nmemories                  under development  false\n" + feats)
     sys.exit(0)
+if sys.argv[1:3] == ["debug", "models"]:  # 실제 모양: {"models": [{slug, multi_agent_version, ...}]}
+    if mode == "nocatalog":
+        sys.exit(1)
+    print(json.dumps({"models": [{"slug": "gpt-x", "multi_agent_version": "v2", "tool_mode": "code_mode_only",
+                              "experimental_supported_tools": ["multi_agent_v2_in_code_mode", "clock"]}]}))
+    sys.exit(0)
 if sys.argv[1:3] == ["login", "--device-auth"]:  # 실제 0.161.0 출력 모양(ANSI 색 포함)
     url = "https://evil.example/codex/device" if mode == "evilurl" else "https://auth.openai.com/codex/device"
     print("Welcome to Codex [v\x1b[90m0.161.0\x1b[0m]\n\n1. Open this link in your browser and sign in to your account\n"
@@ -348,7 +354,9 @@ if sys.argv[1:2] == ["logout"]:
 if sys.argv[1:3] == ["login", "status"]:
     sys.exit(1 if mode == "unauth" or (mode in ("devauth", "evilurl") and not (here / "loggedin.txt").exists()) else 0)
 prompt = sys.stdin.buffer.read().decode("utf-8")
-log.write_text(json.dumps({"argv": sys.argv[1:], "prompt": prompt, "cwd": os.getcwd(),
+cat_arg = next((a for a in sys.argv if a.startswith("model_catalog_json=")), "")
+catalog = json.loads(Path(cat_arg.split("=", 1)[1].strip("'")).read_text(encoding="utf-8")) if cat_arg else None
+log.write_text(json.dumps({"argv": sys.argv[1:], "prompt": prompt, "cwd": os.getcwd(), "catalog": catalog,
                            "env": sorted(os.environ)}), encoding="utf-8")
 print(json.dumps({"type": "item.completed", "item": {"type": "reasoning"}}), flush=True)
 if mode == "tool":
@@ -394,13 +402,25 @@ assert "--json" in a1 and a1[a1.index("shell_tool") - 1] == "--disable" and 'web
 off = {a1[i + 1] for i, x in enumerate(a1) if x == "--disable"}
 assert off == {"shell_tool", "unified_exec", "code_mode_host", "memories"}, off  # 허용 목록·removed는 빼고 전부 끔
 assert "UDALLY_SECRET_FOR_TEST" not in seen["env"] and "LINK_CODEX_BIN" not in seen["env"]
+# 기능을 다 꺼도 모델 정의의 multi_agent_version이 spawn_agent를 켠다 → 그 칸만 뺀 모델 목록 사본을 넘긴다
+assert seen["catalog"] == {"models": [{"slug": "gpt-x", "tool_mode": "code_mode_only",
+                                        "experimental_supported_tools": []}]}, seen["catalog"]
+assert a1[a1.index([x for x in a1 if x.startswith("model_catalog_json=")][0]) - 1] == "-c"
 assert link.AiJob({**cj, "model": "gpt-5.1-codex"}, "t", url=core.url).go(no_sleep) == "done"
 assert json.loads((fake / "log.json").read_text(encoding="utf-8"))["argv"][-3:] == ["-m", "gpt-5.1-codex", "-"]
-for mode, code in (("unauth", "codex_auth"), ("fail", "pc_error"), ("empty", "bad_output"), ("tool", "bad_output"), ("garbled", "bad_output")):
+for mode, code in (("nocatalog", "codex_missing"), ("unauth", "codex_auth"), ("fail", "pc_error"), ("empty", "bad_output"), ("tool", "bad_output"), ("garbled", "bad_output")):
     set_mode(mode)
     assert link.AiJob(cj, "t", url=core.url).go(no_sleep) == "failed"
     assert core.patches[-1] == {"status": "failed", "error": code}, (mode, core.patches[-1])
 set_mode("ok")
+assert link.codex_catalog("not json") is None and link.codex_catalog('{"models": []}') is None
+assert link.codex_catalog('{"models": ["x"]}') is None and link.codex_catalog("[1]") is None
+assert json.loads(link.codex_catalog('{"etag": 1, "models": [{"slug": "a"}]}')) == {"etag": 1, "models": [{"slug": "a"}]}
+try:
+    link.codex_argv("codex", [], "/w", "/o", "/x'y.json")
+    raise AssertionError("따옴표 든 경로는 TOML 문자열을 깨므로 거절해야 한다")
+except ValueError:
+    pass
 assert link.AiJob({**cj, "model": "x & calc"}, "t", url=core.url).go(no_sleep) == "failed"
 assert core.patches[-1]["error"] == "model_not_found"
 os.environ["LINK_CODEX_BIN"] = str(fake / "nope")
@@ -498,7 +518,7 @@ a.handle({"codex_login": {"id": 5, "attempt": "x5"}})  # 도는 중 같은 동�
 assert a.codex_login is not old and old.cancel.is_set() and a.codex_login.attempt == "x5"
 gate.set()
 a.codex_login.done.wait(5)
-assert a.beat()["codex_policy"] == 2  # 유달리는 이 정책 판을 아는 link에만 Codex 작업·로그인 명령을 준다
+assert a.beat()["codex_policy"] == 3  # 유달리는 이 정책 판을 아는 link에만 Codex 작업·로그인 명령을 준다
 gate.clear()
 a.handle({"codex_login": {"id": 9}})
 first = a.codex_login
