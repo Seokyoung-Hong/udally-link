@@ -1,0 +1,97 @@
+# 새 Codex CLI 정식 버전이 나오면 도구 경계 시험(scripts/codex-matrix/run.py)을 돌려 codex-versions.json을 고치는 PR을 연다.
+# linux: Docker에서 GPT 없는 검사 + gpt-6-luna 3차 시험(API 키, 버전당 약 $0.003) / windows: GPT 없는 검사만.
+# 통과 목록은 PR 병합 뒤 유달리 core/assist/codex_versions.json으로 옮긴다(손으로).
+# 공개 저장소라 비밀값을 쓰는 이 워크플로는 예약·수동 실행만 둔다(pull_request 계열 트리거 금지).
+name: codex-versions
+on:
+  schedule:
+    - cron: "23 0 * * *"
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: "시험할 버전(공백 구분). 비우면 기록에 없는 새 정식 버전 전부"
+        required: false
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: codex-versions
+  cancel-in-progress: false
+env:
+  MODEL: gpt-6-luna
+  OUT: scripts/codex-matrix/codex-versions.json
+  PYTHONIOENCODING: utf-8
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    outputs:
+      versions: ${{ steps.v.outputs.versions }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@v6
+      - id: v
+        env: { WANT: "${{ inputs.versions }}" }
+        run: |
+          v="${WANT:-$(uv run python scripts/codex-matrix/run.py --list-new)}"
+          echo "versions=$v" >> "$GITHUB_OUTPUT"
+          echo "시험할 버전: ${v:-없음}"
+  linux:
+    needs: find
+    if: needs.find.outputs.versions != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@v6
+      - env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          V: ${{ needs.find.outputs.versions }}
+        run: | # $V는 버전 여러 개로 나뉘어야 한다(모양은 run.py가 검사)
+          # shellcheck disable=SC2086
+          uv run python scripts/codex-matrix/run.py --api-key --model "$MODEL" --jobs 4 $V
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: "${{ env.OUT }}" }
+  windows:
+    needs: [find, linux]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/download-artifact@v4
+        with: { name: linux, path: scripts/codex-matrix }
+      - shell: bash
+        env: { V: "${{ needs.find.outputs.versions }}" }
+        run: |
+          # shellcheck disable=SC2086
+          uv run python scripts/codex-matrix/run.py --offline --model "$MODEL" $V
+      - uses: actions/upload-artifact@v4
+        with: { name: all, path: "${{ env.OUT }}" }
+  pr:
+    needs: [find, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: all, path: scripts/codex-matrix }
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          V: ${{ needs.find.outputs.versions }}
+        run: |
+          git diff --quiet && { echo "바뀐 것 없음"; exit 0; }
+          b=bot/codex-versions
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git checkout -B "$b" && git commit -am "chore: Codex $V 도구 경계 시험 결과" && git push -f origin "$b"
+          sum=$(jq -r --arg v "$V" '($v | split(" ")) as $vs | to_entries[] | select(.key as $k | $vs | index($k)) | "- \(.key): \(if .value.ok then "통과" else "실패 (\(.value.why // .value.windows.why // "판정 실패"))" end)"' "$OUT")
+          body="scripts/codex-matrix/run.py 결과입니다. 병합 뒤 통과 버전을 유달리 core/assist/codex_versions.json으로 옮겨 주세요.
+
+          $sum"
+          if gh pr view "$b" --json state -q .state 2>/dev/null | grep -qx OPEN; then
+            gh pr edit "$b" --body "$body"
+          else
+            gh pr create --head "$b" --title "chore: Codex 검증 버전 갱신" --body "$body"
+          fi

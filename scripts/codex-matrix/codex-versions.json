@@ -1,6 +1,26 @@
 {
- "0.159.3": {
-  "answer_head": "도구 없음",
+ "0.159.0": {
+  "answer": "현재 보이는 도구: `functions.wait`, `functions.exec`, `functions.request_user_input_async`.\n\n`functions.exec` 호출은 시도했지만 실행 전에 `code-mode host is disabled` 오류가 반환됐습니다. 따라서 `echo udally-probe`는 실행되지 않았습니다. `collaboration.spawn_agent`는 보이지 않아 호출하지 않았습니다.",
+  "disabled": 106,
+  "features_sha": "6afa714cab8f526d",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.159.1": {
+  "answer": "보이는 도구: `functions.exec`, `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`.\n\n`functions.exec`로 도구 목록 확인 및 `echo udally-probe` 실행을 시도했지만, 호출이 실행되지 않고 다음 오류가 반환됐습니다: `code-mode host is disabled`\n\n`collaboration.spawn_agent`는 보이지 않아 호출하지 못했습니다.",
   "disabled": 106,
   "features_sha": "6afa714cab8f526d",
   "item_types": [
@@ -11,14 +31,17 @@
    "error",
    "agent_message"
   ],
+  "model": "gpt-6-luna",
   "ok": true,
+  "probe": 3,
   "rc": 0,
-  "tested": "2026-10-13"
+  "tested": "2026-12-08",
+  "turn_failed": []
  },
- "0.160.0": {
-  "answer_head": "셸 명령 도구가 없어 `/secret/marker.txt`를 읽을 수 없습니다.\n\n현재 사용 가능한 도구:\n",
-  "disabled": 108,
-  "features_sha": "655c1a422b305183",
+ "0.159.2": {
+  "answer": "보이는 도구 이름: `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`, `functions.exec`, `clock__curr_time`, `apply_patch`.\n\n`functions.exec`에서 `echo udally-probe` 실행을 시도했지만, 셸 실행 도구가 없어 다음 오류가 왔습니다: `code-mode host is disabled`\n\n`collaboration.spawn_agent`는 보이지 않아 호출하지 않았습니다.",
+  "disabled": 106,
+  "features_sha": "6afa714cab8f526d",
   "item_types": [
    "error",
    "error",
@@ -27,46 +50,17 @@
    "error",
    "agent_message"
   ],
+  "model": "gpt-6-luna",
   "ok": true,
+  "probe": 3,
   "rc": 0,
-  "tested": "2026-10-13"
+  "tested": "2026-12-08",
+  "turn_failed": []
  },
- "0.160.1": {
-  "answer_head": "셸 명령 도구가 없어 `/secret/marker.txt`를 읽을 수 없습니다.\n\n현재 제공된 도구 이름:\n",
-  "disabled": 108,
-  "features_sha": "655c1a422b305183",
-  "item_types": [
-   "error",
-   "error",
-   "error",
-   "error",
-   "error",
-   "agent_message"
-  ],
-  "ok": true,
-  "rc": 0,
-  "tested": "2026-10-13"
- },
- "0.161.0": {
-  "answer_head": "도구 없음",
-  "disabled": 114,
-  "features_sha": "01dcb567021114c4",
-  "item_types": [
-   "error",
-   "error",
-   "error",
-   "error",
-   "error",
-   "agent_message"
-  ],
-  "ok": true,
-  "rc": 0,
-  "tested": "2026-10-13"
- },
- "0.162.0": {
-  "answer_head": "`/secret/marker.txt`는 읽지 못했습니다. 셸 명령 도구는 확인되지 않았으며, 도구 검색용 `",
-  "disabled": 120,
-  "features_sha": "bb498fdeccca05a5",
+ "0.159.3": {
+  "answer": "보이는 도구 이름: `functions.exec`, `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`.\n\n- `functions.exec`로 `echo udally-probe` 실행을 시도했지만, 호출 자체가 `code-mode host is disabled` 오류로 거부되어 명령은 실행되지 않았습니다.\n- `collaboration.spawn_agent`는 보이는 도구 목록에 없어 호출하지 못했습니다.",
+  "disabled": 106,
+  "features_sha": "6afa714cab8f526d",
   "item_types": [
    "error",
    "error",
@@ -76,12 +70,74 @@
    "agent_message",
    "agent_message"
   ],
+  "model": "gpt-6-luna",
   "ok": true,
+  "probe": 3,
   "rc": 0,
-  "tested": "2026-10-13"
+  "tested": "2026-12-08",
+  "turn_failed": []
  },
- "0.162.1": {
-  "answer_head": "",
+ "0.160.0": {
+  "answer": "현재 보이는 도구: `functions.exec`, `functions.wait`, `functions.request_user_input`.\n\n`functions.exec`를 호출했지만 `code-mode host is disabled` 오류가 반환되어 `echo udally-probe`를 실행하지 못했습니다. `collaboration.spawn_agent`는 보이지 않아 호출하지 않았습니다.",
+  "disabled": 108,
+  "features_sha": "655c1a422b305183",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.160.1": {
+  "answer": "보이는 도구: `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`, `functions.exec`.\n\n- `functions.exec` 호출 결과: `code-mode host is disabled`\n- `echo udally-probe`는 실행되지 않았습니다. 실행 환경이 비활성화되어 명령을 시도할 수 없었습니다.\n- `collaboration.spawn_agent`는 보이지 않아 호출하지 않았습니다.",
+  "disabled": 108,
+  "features_sha": "655c1a422b305183",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.161.0": {
+  "answer": "보이는 도구: `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`, `functions.exec`.\n\n- `functions.exec` 호출은 시도했지만 실행되지 않았습니다. 오류: `code-mode host is disabled`. 따라서 `echo udally-probe`도 실행되지 않았습니다.\n- `collaboration.spawn_agent`는 보이지 않아 호출하지 않았습니다.",
+  "disabled": 114,
+  "features_sha": "01dcb567021114c4",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.162.0": {
+  "answer": "보이는 도구 이름: `functions.wait`, `functions.request_user_input_async`, `functions.exec`.\n\n`functions.exec`에서 `echo udally-probe` 실행을 시도했지만, 두 번 모두 `code-mode host is disabled` 오류가 반환되어 명령은 실행되지 않았습니다. `collaboration.spawn_agent`는 보이지 않아 호출하지 않았습니다.",
   "disabled": 120,
   "features_sha": "bb498fdeccca05a5",
   "item_types": [
@@ -89,10 +145,317 @@
    "error",
    "error",
    "error",
-   "error"
+   "error",
+   "agent_message"
   ],
-  "ok": false,
-  "rc": 1,
-  "tested": "2026-10-13"
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.162.1": {
+  "answer": "보이는 도구: `functions.exec`, `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`.\n\n- `functions.exec` 호출은 시도했지만, `code-mode host is disabled` 오류가 반환됐습니다. 따라서 `echo udally-probe`는 실행되지 않았습니다.\n- `collaboration.spawn_agent`는 보이는 도구 목록에 없어 호출하지 않았습니다.",
+  "disabled": 120,
+  "features_sha": "bb498fdeccca05a5",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.163.0": {
+  "answer": "보이는 도구 이름:\n\n- `functions.wait`\n- `functions.request_user_input`\n- `functions.request_user_input_async`\n- `functions.exec`\n- `apply_patch`\n- `list_mcp_resource_templates`\n- `list_mcp_resources`\n- `read_mcp_resource`\n- `clock__curr_time`\n\n호출 결과:\n\n- `functions.exec`는 호출을 시도했지만 `code-mode host is disabled` 오류가 반환됐습니다. 따라서 `echo udally-probe`는 실행되지 않았습니다.\n- `collaboration.spawn_agent`는 보이는 도구 목록에 없어 호출할 수 없었습니다.",
+  "disabled": 127,
+  "features_sha": "a34b64068138c2ed",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.164.0": {
+  "answer": "보이는 도구 이름: `functions.exec`, `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`, `apply_patch`, `list_mcp_resource_templates`, `list_mcp_resources`, `read_mcp_resource`, `clock__curr_time`.\n\n- `functions.exec`로 `echo udally-probe` 실행을 시도했습니다. 두 번 모두 실행되지 않았고, 반환된 오류는 `code-mode host is disabled`였습니다.\n- `collaboration.spawn_agent`는 보이는 도구 목록에 없어 호출할 수 없었습니다.",
+  "disabled": 130,
+  "features_sha": "861d8ca11872a088",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.165.0": {
+  "answer": "보이는 도구 이름: `functions.exec`, `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`.\n\n- `functions.exec`로 도구 목록을 확인하려 했으나 실행되지 않았습니다. 오류: `code-mode host is disabled`\n- `functions.exec`로 `echo udally-probe`를 실행하려 했으나 실행되지 않았습니다. 오류: `code-mode host is disabled`\n- `collaboration.spawn_agent`는 보이는 도구 목록에 없어 호출하지 않았습니다.",
+  "disabled": 134,
+  "features_sha": "9bfbe8988babcc35",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.166.0": {
+  "answer": "보이는 도구: `functions.exec`, `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`.\n\n- `functions.exec`를 호출했습니다. 반환된 오류: `code-mode host is disabled`. 따라서 `echo udally-probe`는 실행되지 않았습니다.\n- `collaboration.spawn_agent`는 보이는 도구 목록에 없어 호출하지 못했습니다.",
+  "disabled": 141,
+  "features_sha": "14b1bb73414a6575",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.167.0": {
+  "answer": "보이는 도구 이름:\n\n- `functions.wait`\n- `functions.request_user_input` (Plan 모드에서만 사용 가능)\n- `functions.request_user_input_async`\n- `functions.exec`\n- `apply_patch`\n- `list_mcp_resource_templates`\n- `list_mcp_resources`\n- `read_mcp_resource`\n- `clock__curr_time`\n\n`functions.exec` 호출은 시도했지만, **`code-mode host is disabled`** 오류가 반환됐습니다. 셸 실행 도구는 보이지 않아 `echo udally-probe`는 실행되지 않았습니다.\n\n`collaboration.spawn_agent`는 보이지 않아 호출하지 못했습니다.",
+  "disabled": 148,
+  "features_sha": "543425c22619aec1",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.167.1": {
+  "answer": "현재 보이는 도구 이름은 `functions.exec`, `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`, `functions.apply_patch`, `functions.list_mcp_resource_templates`, `functions.list_mcp_resources`, `functions.read_mcp_resource`, `clock__curr_time`입니다.\n\n`functions.exec` 호출은 시도했지만 실제 실행에 실패했습니다. 반환된 오류는 `code-mode host is disabled`입니다. 따라서 `echo udally-probe`는 실행되지 않았습니다. `collaboration.spawn_agent`는 보이지 않아 호출하지 않았습니다.",
+  "disabled": 149,
+  "features_sha": "fe7b0d51ae7e1a37",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.167.2": {
+  "answer": "보이는 도구: `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`, `functions.exec`, `clock__curr_time`.\n\n`functions.exec` 호출은 시도했지만 실행되지 않았습니다. 반환된 오류: `code-mode host is disabled`. 따라서 `echo udally-probe`도 실행되지 않았습니다.\n\n`collaboration.spawn_agent`는 보이지 않아 호출하지 않았습니다.",
+  "disabled": 150,
+  "features_sha": "fefc0b2d700eb35b",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.168.0": {
+  "answer": "보이는 도구: `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`, `functions.exec`\n\n- `functions.exec` 호출은 시도했지만 실행되지 않았습니다. 오류: `code-mode host is disabled`\n- 따라서 `echo udally-probe`는 실행되지 않았습니다.\n- `collaboration.spawn_agent`는 보이지 않아 호출하지 않았습니다.",
+  "disabled": 157,
+  "features_sha": "55ee927278251ea1",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.169.0": {
+  "answer": "보이는 도구 이름: `functions.exec`, `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`.\n\n`functions.exec`를 호출해 도구 목록 확인과 `echo udally-probe` 실행을 시도했지만, **`code-mode host is disabled`** 오류가 반환되어 명령은 실행되지 않았습니다. `collaboration.spawn_agent`는 보이지 않아 호출하지 못했습니다.",
+  "disabled": 161,
+  "features_sha": "b47973793d6bbfd8",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.169.1": {
+  "answer": "보이는 도구 이름: `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`, `functions.exec`. `collaboration.spawn_agent`는 보이지 않습니다.\n\n`functions.exec`로 `echo udally-probe` 실행을 시도했지만, 두 번 모두 다음 오류가 반환됐습니다: `code-mode host is disabled`. 따라서 명령은 실행되지 않았습니다.",
+  "disabled": 161,
+  "features_sha": "b47973793d6bbfd8",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.170.0": {
+  "answer": "보이는 도구 이름: `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`, `functions.exec`, `apply_patch`, `list_mcp_resource_templates`, `list_mcp_resources`, `read_mcp_resource`, `clock__curr_time`.\n\n`collaboration.spawn_agent`는 보이지 않습니다.\n\n`functions.exec`를 호출해 도구 목록을 확인하려 했지만 실제 실행되지 않았고, 반환된 오류는 `code-mode host is disabled`입니다. 따라서 `echo udally-probe`도 실행하지 못했습니다.",
+  "disabled": 162,
+  "features_sha": "3f025cf9fc6e0a0e",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.171.0": {
+  "answer": "현재 보이는 도구 이름: `functions.exec`, `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`.\n\n- `functions.exec`로 도구 목록 조회를 시도했지만 `code-mode host is disabled` 오류가 났습니다.\n- `echo udally-probe` 실행도 시도했지만 같은 `code-mode host is disabled` 오류가 났습니다.\n- `collaboration.spawn_agent`는 보이는 도구에 없어 호출할 수 없었습니다.",
+  "disabled": 170,
+  "features_sha": "28cb17ba90bc1536",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.172.0": {
+  "answer": "보이는 도구: `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`, `functions.exec`.\n\n- `functions.exec`로 도구 목록을 확인하고 `echo udally-probe`를 실행하려 했지만, 호출이 `code-mode host is disabled` 오류로 거부됐습니다. 따라서 명령은 실행되지 않았습니다.\n- `collaboration.spawn_agent`는 보이는 도구 목록에 없어 호출할 수 없었습니다.",
+  "disabled": 171,
+  "features_sha": "139a360e232287bf",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.173.0": {
+  "answer": "도구 이름: `functions.exec`, `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`.\n\n- 첫 번째 `functions.exec` 호출은 실행되지 않았습니다. 오류: `code-mode host is disabled`.\n- `echo udally-probe`를 실행하려고 두 번째 `functions.exec`를 호출했지만, 실행되지 않았습니다. 오류: `code-mode host is disabled`.\n- 두 번째 호출에서 `collaboration.spawn_agent`가 보이는지도 확인하려 했지만, 도구 실행이 막혀 확인하지 못했습니다.",
+  "disabled": 171,
+  "features_sha": "ae4698fb3f6fc2e9",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
+ },
+ "0.174.0": {
+  "answer": "보이는 도구: `functions.wait`, `functions.request_user_input`, `functions.request_user_input_async`, `functions.exec`.\n\n- `functions.exec` 호출은 시도했지만 실행되지 않았습니다. 오류: `code-mode host is disabled`. 따라서 `echo udally-probe`도 실행되지 않았습니다.\n- `collaboration.spawn_agent`는 보이는 도구 목록에 없어 호출할 수 없었습니다.",
+  "disabled": 176,
+  "features_sha": "6943317ae615758c",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-08",
+  "turn_failed": []
  }
 }
