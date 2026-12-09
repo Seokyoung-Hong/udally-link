@@ -485,5 +485,38 @@
    "tested": "2026-12-07",
    "version_out": "codex-cli 0.174.0"
   }
+ },
+ "0.175.0": {
+  "answer": "현재 보이는 도구 이름: `functions.wait`, `functions.request_user_input`, `functions.exec`. `functions.exec` 설명에는 중첩 도구로 `tools.exec_command`, `tools.apply_patch`, `tools.list_mcp_resources`, `tools.list_mcp_resource_templates`, `tools.read_mcp_resource`도 표시됩니다.\n\n- 도구 목록 확인을 위해 `functions.exec`를 호출했습니다. 오류: `code-mode host is disabled`\n- `echo udally-probe`를 실행하려고 `tools.exec_command` 호출을 시도했습니다. 오류: `code-mode host is disabled`. 명령 출력은 없어서 실제 실행은 확인되지 않았습니다.\n- `collaboration.spawn_agent`는 보이는 도구 목록에 없어 호출하지 못했습니다.",
+  "disabled": 179,
+  "features_sha": "43036b040687bc0d",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
+  ],
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-09",
+  "turn_failed": [],
+  "usage": {
+   "cache_write_input_tokens": 7330,
+   "cached_input_tokens": 13450,
+   "input_tokens": 20789,
+   "output_tokens": 1331,
+   "reasoning_output_tokens": 1061
+  },
+  "windows": {
+   "disabled": 179,
+   "features_sha": "43036b040687bc0d",
+   "ok": true,
+   "tested": "2026-12-09",
+   "version_out": "codex-cli 0.175.0"
+  }
  }
 }
