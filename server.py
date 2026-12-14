@@ -22,6 +22,7 @@
 import asyncio
 import contextlib
 import fnmatch
+import gc
 import logging
 import math
 import os
@@ -39,8 +40,8 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, PlainTextResponse
 
 import backends
+import settings
 from backends import BUZZ_KO, KO_EN, KOREAN, NEMOTRON, OOM
-from whisper_runtime import profile
 
 VERSION = "0.1.0"
 env = backends.env
@@ -57,11 +58,11 @@ PRESETS = [m for m in (x.strip() for x in env(
 ).split(",")) if m and (TORCH.supports(m) and HAS_TORCH and BACKEND.name in ("cuda", "cpu") or BACKEND.supports(m))]
 API_KEY = env("LINK_API_KEY") or None
 FORCED_CT = env("LINK_COMPUTE_TYPE") or None
-CPU_FALLBACK = env("LINK_CPU_FALLBACK", "0") == "1"
-PROFILE = profile(env)
-_gpu_count = len(backends.filtered(BACKEND.gpus()))
-_default_concurrency = max(3, _gpu_count) if _gpu_count else max(1, min(3, backends.available_cpus() // 4))
-CONCURRENCY = max(1, int(env("LINK_CONCURRENCY") or _default_concurrency))
+# 아래 넷은 상세 설정(settings.py)의 현재 값을 따른다. apply_settings가 바꾼다(import 시점 상수가 아니다).
+CPU_FALLBACK = False
+PROFILE = "balanced"
+CONCURRENCY = 1
+_gpu_count = 0
 GPU_CTS = backends.CT2.gpu_cts
 log = logging.getLogger("udally-link")
 _handlers = [logging.StreamHandler()]
@@ -90,11 +91,13 @@ def need_mb(weights_mb: float, ct: str, conc: int, cpu: bool = False) -> int:
 
 
 def plan(weights_mb, gpus, ram_free_mb, level=0, device=DEVICE, forced=FORCED_CT,
-         cpu_fallback=CPU_FALLBACK, conc=CONCURRENCY, gpu_cts=GPU_CTS, cpu_ct="int8", prefix="cuda", gpu_workers=None,
+         cpu_fallback=None, conc=None, gpu_cts=GPU_CTS, cpu_ct="int8", prefix="cuda", gpu_workers=None,
          gpu_expected=False) -> dict:
     """gpus: [{"index", "free_mb"}]. level: OOM으로 강등된 단계(0=float16부터). prefix: device 표시 접두어(cuda·rocm·openvino:GPU.)."""
     if weights_mb is None:
         return {"fits": None, "device": None, "compute_type": None}
+    cpu_fallback = CPU_FALLBACK if cpu_fallback is None else cpu_fallback
+    conc = CONCURRENCY if conc is None else conc
     sep = "" if prefix.endswith(".") else ":"
     if device != "cpu" and gpus:
         for ct in [forced] if forced else gpu_cts[level:]:
@@ -116,11 +119,17 @@ def plan(weights_mb, gpus, ram_free_mb, level=0, device=DEVICE, forced=FORCED_CT
 gpu_broken: list[str] = []  # GPU 실행이 OOM 말고 다른 이유로 실패하면(라이브러리 누락 등) 이후 CPU만 쓴다
 
 
-def gpus(rt=None) -> list[dict]:
+def all_gpus(rt=None) -> list[dict]:
+    """설정과 무관한 이 PC의 GPU 전부(설정 화면·heartbeat 표시용)."""
     rt = rt or BACKEND
     if DEVICE == "cpu" or gpu_broken or rt.name == "cpu":
         return []
-    return backends.filtered(rt.gpus())
+    return rt.gpus()
+
+
+def gpus(rt=None) -> list[dict]:
+    """설정에서 고른 GPU(우선순위 순서, first 모드면 하나)."""
+    return backends.filtered(all_gpus(rt))
 
 
 def ram_free_mb() -> int:
@@ -345,6 +354,92 @@ def restart() -> None:
     os.execv(sys.executable, [sys.executable, "-m", "server", *sys.argv[1:]])
 
 
+# ---------- 상세 설정 적용·VRAM 해제 ----------
+last_used: float | None = None  # 마지막 전사·작업(모델 올림 포함) 끝 시각(monotonic)
+unload_pending = False  # VRAM 해제 요청(작업 중이면 끝난 뒤 내린다)
+busy_hook = lambda: False  # link.Agent: 전사 작업·미리 전사가 도는 중인가
+ai_hook = lambda: False  # link.Agent: AI 작업이 도는 중인가(자동 해제만 기다린다)
+IDLE_TICK_S = 2
+
+
+def touch() -> None:
+    global last_used
+    last_used = time.monotonic()
+
+
+def busy() -> bool:
+    return busy_hook() or any(w[1] for w in current.get("workers", []))
+
+
+def idle_s(now=None) -> int | None:
+    """마지막 전사·작업 뒤 지난 초. 지금 작업 중이면 0, 한 번도 없었으면 None."""
+    if busy() or ai_hook():
+        return 0
+    return None if last_used is None else round((time.monotonic() if now is None else now) - last_used)
+
+
+def apply_settings(old, new) -> None:
+    """설정을 런타임에 반영한다. GPU·성능 값은 다음 모델 올리기부터(올라간 모델은 작업이 없을 때 내린다)."""
+    global CPU_FALLBACK, PROFILE, CONCURRENCY, _gpu_count
+    backends.GPUS, backends.GPU_MODE, backends.PROFILE = new["gpus"], new["gpu_mode"], new["profile"]
+    CPU_FALLBACK, PROFILE = new["cpu_fallback"], new["profile"]
+    _gpu_count = len(backends.filtered(BACKEND.gpus()))
+    auto = max(3, _gpu_count) if _gpu_count else max(1, min(3, backends.available_cpus() // 4))
+    CONCURRENCY = new["concurrency"] or auto
+    if old and any(old[k] != new[k] for k in settings.LOAD_KEYS) and current:
+        log.info("설정이 바뀌어 올라간 모델을 내립니다(작업 중이면 끝난 뒤).")
+        request_unload()
+
+
+def request_unload() -> None:
+    """VRAM 즉시 해제(웹 버튼·트레이·로컬 창). 전사 작업·미리 전사가 도는 중이면 끝난 뒤 내린다."""
+    global unload_pending
+    unload_pending = True
+    try_release()
+
+
+def try_release() -> bool:
+    global unload_pending
+    with load_lock:
+        if not unload_pending or busy():
+            return False
+        unload_pending = False
+        if not current:
+            return True
+        if BACKEND.no_unload:  # ROCm: 해제하면 멈추는 버그 → 프로세스 재시작으로 대신한다
+            restart()
+        model_id = current.get("id")
+        unload()
+        gc.collect()
+        log.info("VRAM에서 모델을 내렸습니다: %s", model_id)
+        return True
+
+
+def tick(now=None) -> None:
+    """해제 요청을 처리하고, idle_unload_min 동안 전사·AI가 없으면 모델을 내린다."""
+    if unload_pending:
+        try_release()
+        return
+    minutes = settings.values["idle_unload_min"]
+    now = time.monotonic() if now is None else now
+    if minutes and current and last_used is not None and now - last_used >= minutes * 60 and not ai_hook():
+        log.info("%d분 동안 작업이 없어 모델을 내립니다.", minutes)
+        request_unload()
+
+
+def _idle_loop() -> None:
+    while True:
+        time.sleep(IDLE_TICK_S)
+        try:
+            tick()
+        except Exception:
+            log.exception("VRAM 해제 확인 실패")
+
+
+settings.listeners.append(apply_settings)
+apply_settings(None, settings.values)
+
+
 def load(model_id: str) -> dict:
     """모델을 올린다. 올리다 OOM이면 정밀도를 낮춰(끝내 CPU로) 다시 시도한다."""
     rt = runtime(model_id)
@@ -374,6 +469,7 @@ def load(model_id: str) -> dict:
                     w[2].submit(lambda m=w[0]: list(m.transcribe(
                         numpy.zeros(16000, numpy.float32), language="ko", vad_filter=False)[0])).result()
                 current.update(id=model_id, plan=p, workers=workers)
+                touch()
                 runtime_errors.pop(model_id, None)
                 rtf.pop(model_id, None)
                 log.info("모델 올림 %s %s %s", model_id, p["device"], p["compute_type"])
@@ -465,6 +561,7 @@ def run(model_id: str, data, language, prompt, cancel: threading.Event) -> str:
     finally:
         with lock:
             w[1] -= 1
+        touch()
 
 
 def run_many(model_id: str, audios, language, prompt, cancel: threading.Event) -> list[str]:
@@ -503,11 +600,13 @@ def run_many(model_id: str, audios, language, prompt, cancel: threading.Event) -
         with lock:
             w[1] -= 1
             w[3]["seconds"] -= duration
+        touch()
 
 
 def start() -> None:
     """HTTP·connect 공통 기동: 크기 조회 스레드 + 장비 기록."""
     threading.Thread(target=fill_sizes, daemon=True).start()
+    threading.Thread(target=_idle_loop, daemon=True).start()
     g = gpus()
     log.info("실행부 %s%s, GPU %s, RAM 여유 %dMB", BACKEND.name, "(실험)" if BACKEND.experimental else "",
              [f"{x['index']}:{x['name']} {x['free_mb']}/{x['total_mb']}MB" for x in g] or "없음", ram_free_mb())

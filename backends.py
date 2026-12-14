@@ -70,7 +70,11 @@ BUZZ_KO = "SiliconDioxide/faster-whisper-buzzasr-korean"
 KO_EN = "SiliconDioxide/faster-whisper-large-v3-ko-en-v2"
 KOREAN = {BUZZ_KO: ("BuzzASR", "BuzzASR Korean (Whisper large-v3)", "BuzzASR/korean"),
           KO_EN: ("gcasey2", "Whisper large-v3 ko-en v2", "gcasey2/whisper-large-v3-ko-en-v2")}
-GPU_FILTER = {int(i) for i in env("LINK_GPUS", "").split(",") if i.strip()}  # 비우면 전부
+# 상세 설정(settings.py)이 server.apply_settings로 채운다. GPUS: 쓸 GPU 번호(앞이 우선, None = 전부),
+# GPU_MODE: all(고른 GPU 모두) | first(우선 GPU 하나만), PROFILE: None이면 LINK_PROFILE 환경변수.
+GPUS: list[int] | None = None
+GPU_MODE = "all"
+PROFILE: str | None = None
 OOM = re.compile(r"out of (gpu |device )?memory|hipErrorOutOfMemory|CL_OUT_OF_RESOURCES|MEM_OBJECT_ALLOCATION", re.I)
 CT2_FILES = ["config.json", "preprocessor_config.json", "model.bin", "tokenizer.json", "vocabulary.*"]
 # Transformers 오프라인 전사에 필요한 파일만(.nemo·gguf 사본은 받지 않는다)
@@ -233,7 +237,7 @@ class CT2:
         threads = int(env("LINK_CPU_THREADS") or default_threads)
         model = WhisperModel(path, device="cuda", device_index=index, compute_type=ct,
                              num_workers=1, cpu_threads=max(1, threads))
-        return wrap(model, path, gpu, ct, env)
+        return wrap(model, path, gpu, ct, lambda k, d=None: PROFILE if k == "LINK_PROFILE" and PROFILE else env(k, d))
 
 
 def available_cpus(cgroup_root="/sys/fs/cgroup"):
@@ -432,4 +436,10 @@ def pick(device: str = env("LINK_DEVICE", "auto"), nvidia=None, rocm=None, openv
 
 
 def filtered(gpus: list[dict]) -> list[dict]:
-    return [g for g in gpus if not GPU_FILTER or g["index"] in GPU_FILTER]
+    """설정에서 고른 GPU를 우선순위 순서로. first 모드면 맨 앞 하나만."""
+    if GPUS is None:
+        out = list(gpus)
+    else:
+        by = {g["index"]: g for g in gpus}
+        out = [by[i] for i in GPUS if i in by]
+    return out[:1] if GPU_MODE == "first" else out

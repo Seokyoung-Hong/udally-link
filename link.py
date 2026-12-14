@@ -32,6 +32,7 @@ from pathlib import Path
 import numpy
 
 import server
+import settings
 from whisper_runtime import is_loop
 
 env = server.env
@@ -143,9 +144,9 @@ def backoff(n: int) -> float:
 
 # ---------- 기기 정보 ----------
 def device_info() -> dict:
-    g = server.gpus()
+    g = server.all_gpus()  # 설정과 무관하게 전부(웹 상세 설정에서 고른다)
     return {"backend": server.BACKEND.name, "experimental": server.BACKEND.experimental,
-            "gpus": [{"name": x["name"], "total_mb": x["total_mb"]} for x in g], "ram_free_mb": server.ram_free_mb(),
+            "gpus": [{"index": x["index"], "name": x["name"], "total_mb": x["total_mb"]} for x in g], "ram_free_mb": server.ram_free_mb(),
             "os": platform.system()}
 
 
@@ -964,6 +965,8 @@ class AiJob:
         if self.cancel.is_set():
             raise AiFail("cancelled")
         if j.get("backend") == "codex":
+            if not settings.values["codex"]:  # 상세 설정에서 Codex 연동을 껐다
+                raise AiFail("codex_missing")
             return codex_ask(j, self.cancel), {}
         endpoint = ai_endpoint(j.get("url"))
         if not endpoint:
@@ -1034,13 +1037,19 @@ class Agent:
         self.codex_login: CodexLogin | None = None
         self.fails, self.wait = 0, 5.0
         self.online = False  # 마지막 heartbeat가 200이었나(알림 영역 아이콘이 본다)
+        server.busy_hook = lambda: self.job is not None or self.pre is not None  # VRAM 해제는 끝난 뒤
+        server.ai_hook = lambda: self.ai is not None
 
     def beat(self) -> dict:
         return {"version": server.VERSION, "job_id": self.job.job["id"] if self.job else None,
-                "concurrency": server.capacity(), "device": {**device_info(), "codex": codex_device(), "pre_transcribe": 1},
+                "concurrency": server.capacity(),
+                "device": {**device_info(), "codex": codex_device(), "pre_transcribe": 1,
+                           "loaded": server.current.get("id"), "idle_s": server.idle_s(), "settings_ui": 1},
                 "pre_busy": self.pre is not None,
                 "models": server.models_data(),
-                "ai": 1, "codex": 1 if codex_ready() else 0, "codex_policy": CODEX_POLICY,  # 유달리가 검증한 버전의 Codex CLI가 있을 때만 Codex 작업을 받는다
+                "settings": settings.saved, "settings_at": settings.at,  # 나중에 바꾼 쪽이 이긴다(파일이 없으면 둘 다 null)
+                # 유달리가 검증한 버전의 Codex CLI가 있고 상세 설정에서 끄지 않았을 때만 Codex 작업을 받는다
+                "ai": 1, "codex": 1 if settings.values["codex"] and codex_ready() else 0, "codex_policy": CODEX_POLICY,
                 "ai_job_id": self.ai.job["id"] if self.ai else None}
 
     def handle(self, r: dict) -> None:
@@ -1061,6 +1070,10 @@ class Agent:
             self.codex_login = CodexLogin(req["id"], action, self.link["token"], url=self.link.get("url"),
                                           attempt=attempt)
             threading.Thread(target=self.codex_login.run, daemon=True).start()
+        if isinstance(r.get("settings"), dict) and settings.receive(r["settings"], r.get("settings_at")):
+            log.info("유달리에서 바꾼 설정을 적용했습니다.")
+        if r.get("unload") is True:  # 웹의 [VRAM 해제]
+            server.request_unload()
         if r.get("pull"):
             try:
                 server.pull(r["pull"])
@@ -1083,18 +1096,21 @@ class Agent:
             log.info("작업 %s 끝: %s", job.job["id"], job.go(self.sleep))
         finally:
             self.job = None
+            server.touch()
 
     def _pre_work(self, job: PreJob) -> None:
         try:
             log.info("미리 전사 %s구간 보냄(회의 %s)", job.go(), job.pre.get("recording_id"))
         finally:
             self.pre = None
+            server.touch()
 
     def _ai_work(self, job: AiJob) -> None:
         try:
             log.info("AI 작업 %s 끝: %s", job.job["id"], job.go(self.sleep))
         finally:
             self.ai = None
+            server.touch()
 
     def once(self) -> int | None:
         """heartbeat 한 번. 끝내야 하면 종료 코드, 아니면 None. 다음 대기 시간은 self.wait."""
@@ -1164,6 +1180,7 @@ def main(argv: list[str]) -> int:
         say("already_linked")
     if "--until-linked" in argv:
         return 0
+    settings.load(link_file().parent / "settings.json")
     if "--tray" in argv and os.name == "nt":
         import tray
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """Windows 알림 영역 아이콘: udally-link connect --tray.
 연결 루프(link.Agent)는 뒤 스레드에서 돌고, 아이콘은 상태(연결됨·전사 중·닿지 않음)를 보여 준다.
-메뉴: 유달리에서 이 PC 보기 · 로그 보기 · 끝내기. 이미 켜져 있으면 새로 띄우지 않고 유달리 화면만 연다."""
+메뉴: 유달리에서 이 PC 보기 · 설정 · VRAM 해제 · 로그 보기 · 끝내기. 이미 켜져 있으면 새로 띄우지 않고 유달리 화면만 연다."""
 
 import base64
 import ctypes
@@ -10,6 +10,9 @@ import os
 import threading
 import time
 import webbrowser
+
+import server
+import settings
 
 COLORS = {"online": (46, 160, 67), "busy": (31, 111, 235), "offline": (140, 140, 140)}
 TITLES = {"online": "연결됨", "busy": "작업 중", "offline": "유달리에 닿지 않음"}
@@ -63,6 +66,8 @@ def run(link: dict, agent) -> int:
 
     menu = pystray.Menu(
         pystray.MenuItem("유달리에서 이 PC 보기", lambda i, it: open_page(link), default=True),
+        pystray.MenuItem("설정", lambda i, it: webbrowser.open(settings.open_ui())),
+        pystray.MenuItem("VRAM 해제", lambda i, it: server.request_unload()),
         pystray.MenuItem("로그 보기", open_log, enabled=lambda it: bool(log_file)),
         pystray.MenuItem("끝내기", lambda i, it: i.stop()),
     )

@@ -1,0 +1,265 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+"""상세 설정 검사: 정규화·나중 쓴 쪽 승리·런타임 적용·heartbeat 송수신·VRAM 해제(즉시·작업 뒤·자동)·로컬 창 토큰.
+실행: uv run --no-project --with "faster-whisper>=1.1,<2" --with "av<17" --with fastapi,psutil,python-multipart python test_settings.py"""
+
+import json
+import os
+import tempfile
+import unittest
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+os.environ["LINK_DEVICE"] = "cpu"
+import backends
+import link
+import server
+import settings
+
+GPUS = [{"index": 0, "name": "RTX <b>3060</b>", "total_mb": 12288, "free_mb": 10000},
+        {"index": 1, "name": "RTX 4090", "total_mb": 24576, "free_mb": 20000}]
+
+
+def loaded(model="m"):
+    server.current.update(id=model, plan={}, workers=[[object(), 0, ThreadPoolExecutor(1), {}]])
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        settings.path, settings.saved, settings.at = self.dir / "settings.json", None, None
+        settings._set(dict(settings.DEFAULTS))
+        server.current.clear()
+        server.unload_pending, server.last_used = False, None
+        server.busy_hook = server.ai_hook = lambda: False
+        self.addCleanup(server.current.clear)
+
+
+class NormalizeTests(Base):
+    def test_unknown_keys_dropped_and_bad_values_become_defaults(self):
+        good = {"gpus": [1, 0, 1], "gpu_mode": "first", "idle_unload_min": 15, "codex": False,
+                "concurrency": 4, "profile": "accuracy", "cpu_fallback": True, "future": 1}
+        self.assertEqual(settings.normalize(good), {**{k: v for k, v in good.items() if k != "future"}, "gpus": [1, 0]})
+        bad = {"gpus": [True], "gpu_mode": "dual", "idle_unload_min": 7, "codex": "no", "concurrency": 33,
+               "profile": "fast", "cpu_fallback": 1}
+        self.assertEqual(settings.normalize(bad), settings.DEFAULTS)
+        for g in ([-1], "0", [], [0.5]):
+            self.assertIsNone(settings.normalize({"gpus": g})["gpus"], g)
+        self.assertIsNone(settings.normalize({"concurrency": 0})["concurrency"])
+        self.assertEqual(settings.normalize(None), settings.DEFAULTS)
+
+    def test_env_is_only_the_initial_value(self):
+        env = {"LINK_GPUS": "1, 0", "LINK_CONCURRENCY": "6", "LINK_PROFILE": "throughput", "LINK_CPU_FALLBACK": "1"}
+        got = settings.from_env(lambda k, d=None: env.get(k, d))
+        self.assertEqual((got["gpus"], got["concurrency"], got["profile"], got["cpu_fallback"]), ([1, 0], 6, "throughput", True))
+        self.assertEqual(settings.from_env(lambda k, d=None: {"LINK_PROFILE": "x", "LINK_CONCURRENCY": "a"}.get(k, d)),
+                         settings.DEFAULTS)
+        settings.path.write_text(json.dumps({"settings": {"profile": "accuracy"}, "settings_at": "2026-12-15T00:00:00Z"}))
+        with patch.dict(os.environ, {"LINK_PROFILE": "throughput"}):
+            settings.load(settings.path)
+        self.assertEqual(settings.values["profile"], "accuracy")
+        settings.load(self.dir / "none.json")  # 파일이 없으면 환경변수, heartbeat에는 null
+        self.assertEqual((settings.saved, settings.at), (None, None))
+
+
+class LastWriteWinsTests(Base):
+    def test_newer_side_wins(self):
+        mine = settings.update({"profile": "accuracy"})
+        local_at = settings.at
+        on_disk = json.loads(settings.path.read_text(encoding="utf-8"))
+        self.assertEqual(on_disk, {"settings": mine, "settings_at": local_at})
+        self.assertFalse(settings.receive({"profile": "throughput"}, "2000-01-01T00:00:00Z"))  # 더 옛것
+        self.assertFalse(settings.receive({"profile": "throughput"}, local_at))  # 같으면 그대로
+        self.assertFalse(settings.receive({"profile": "throughput"}, "not a time"))
+        self.assertEqual(settings.values["profile"], "accuracy")
+        self.assertTrue(settings.receive({"profile": "throughput", "junk": 1}, "2999-01-01T00:00:00+00:00"))
+        self.assertEqual(settings.values["profile"], "throughput")
+        self.assertEqual(json.loads(settings.path.read_text(encoding="utf-8"))["settings_at"], "2999-01-01T00:00:00+00:00")
+        settings._set(dict(settings.DEFAULTS))
+        settings.load(settings.path)  # 다시 켜도 파일 값
+        self.assertEqual(settings.values["profile"], "throughput")
+        self.assertNotIn("junk", settings.saved)
+
+
+class ApplyTests(Base):
+    def test_runtime_values_follow_settings(self):
+        settings.update({"gpus": [1, 0], "concurrency": 5, "profile": "accuracy", "cpu_fallback": True})
+        self.assertEqual([g["index"] for g in backends.filtered(GPUS)], [1, 0])
+        self.assertEqual((server.CONCURRENCY, server.PROFILE, server.CPU_FALLBACK, backends.PROFILE), (5, "accuracy", True, "accuracy"))
+        self.assertTrue(server.plan(1000, [], 10, device="auto")["device"] == "cpu")  # cpu_fallback가 현재 값을 본다
+        settings.update({"gpus": [1, 0], "gpu_mode": "first"})
+        self.assertEqual([g["index"] for g in backends.filtered(GPUS)], [1])
+        settings.update({"gpu_mode": "first"})
+        self.assertEqual([g["index"] for g in backends.filtered(GPUS)], [0])
+        settings.update({"gpus": [5]})  # 없는 GPU만 고르면 GPU를 쓰지 않는다
+        self.assertEqual(backends.filtered(GPUS), [])
+        settings.update({})
+        self.assertEqual(len(backends.filtered(GPUS)), 2)
+        self.assertGreaterEqual(server.CONCURRENCY, 1)
+
+    def test_model_settings_unload_after_work_but_idle_and_codex_do_not(self):
+        loaded()
+        settings.update({"idle_unload_min": 5, "codex": False})
+        self.assertEqual(server.current.get("id"), "m")
+        server.busy_hook = lambda: True
+        settings.update({"idle_unload_min": 5, "codex": False, "profile": "throughput"})
+        self.assertEqual(server.current.get("id"), "m")  # 작업 중이면 끝난 뒤
+        server.busy_hook = lambda: False
+        server.tick()
+        self.assertEqual(server.current, {})
+
+
+class UnloadTests(Base):
+    def test_waits_for_job_and_in_flight_segments(self):
+        loaded()
+        busy = {"v": True}
+        server.busy_hook = lambda: busy["v"]
+        server.request_unload()
+        server.tick()
+        self.assertEqual(server.current.get("id"), "m")
+        busy["v"] = False
+        server.current["workers"][0][1] = 1  # 진행 중인 구간
+        server.tick()
+        self.assertEqual(server.current.get("id"), "m")
+        server.current["workers"][0][1] = 0
+        server.tick()
+        self.assertEqual(server.current, {})
+        self.assertFalse(server.unload_pending)
+
+    def test_no_unload_backend_restarts(self):
+        loaded()
+        with patch.object(server.BACKEND, "no_unload", True), patch.object(server, "restart") as restart:
+            server.request_unload()
+        restart.assert_called_once()
+
+    def test_idle_unload(self):
+        settings.update({"idle_unload_min": 5})
+        loaded()
+        server.last_used = 1000.0
+        server.tick(now=1299)
+        self.assertEqual(server.current.get("id"), "m")
+        server.ai_hook = lambda: True  # AI 작업 중이면 기다린다
+        server.tick(now=1300)
+        self.assertEqual(server.current.get("id"), "m")
+        server.ai_hook = lambda: False
+        server.tick(now=1300)
+        self.assertEqual(server.current, {})
+        loaded()
+        settings.update({"idle_unload_min": 0})  # 끄기
+        server.tick(now=99999)
+        self.assertEqual(server.current.get("id"), "m")
+
+    def test_idle_seconds(self):
+        self.assertIsNone(server.idle_s())
+        server.last_used = 100.0
+        self.assertEqual(server.idle_s(now=130), 30)
+        server.busy_hook = lambda: True
+        self.assertEqual(server.idle_s(now=130), 0)
+
+
+class HeartbeatTests(Base):
+    def test_send_and_receive(self):
+        sent, reply = [], {}
+
+        def fake_call(method, p, body=None, token=None, url=None, timeout=30):
+            sent.append(body)
+            return 200, reply
+
+        settings.update({"codex": False, "gpus": [1]})
+        loaded()
+        server.last_used = None
+        with patch.object(link, "call", fake_call), patch.object(server, "models_data", return_value=[]), \
+                patch.object(server, "all_gpus", return_value=GPUS), patch.object(link, "codex_ready", return_value=("c", [])), \
+                patch.object(link, "codex_device", return_value={}):
+            a = link.Agent({"token": "t", "url": "http://x"}, sleep=lambda s: None)
+            self.assertIsNone(a.once())
+            b = sent[-1]
+            self.assertEqual((b["settings"], b["settings_at"]), (settings.saved, settings.at))
+            self.assertEqual(b["codex"], 0)  # 설정에서 껐다
+            d = b["device"]
+            self.assertEqual([g["index"] for g in d["gpus"]], [0, 1])  # 설정과 무관하게 전부
+            self.assertNotIn("free_mb", d["gpus"][0])
+            self.assertEqual((d["loaded"], d["idle_s"], d["settings_ui"]), ("m", None, 1))
+            reply.update(settings={"codex": True, "idle_unload_min": 30}, settings_at="2999-01-01T00:00:00Z", unload=True)
+            a.once()
+            self.assertEqual((settings.values["codex"], settings.values["idle_unload_min"]), (True, 30))
+            self.assertEqual(settings.at, "2999-01-01T00:00:00Z")
+            self.assertEqual(server.current, {})  # unload: true
+            reply.clear()
+            a.once()
+            self.assertEqual((sent[-1]["codex"], sent[-1]["device"]["loaded"]), (1, None))
+            a.job = SimpleNamespace(job={"id": 42})  # 작업 중이면 해제를 미룬다
+            loaded()
+            reply.update(unload=True)
+            a.once()
+            self.assertEqual(server.current.get("id"), "m")
+            a.job = None
+            server.tick()
+            self.assertEqual(server.current, {})
+
+    def test_codex_jobs_refused_when_off(self):
+        settings.update({"codex": False})
+        with self.assertRaises(link.AiFail) as e:
+            link.AiJob({"id": 1, "backend": "codex"}, "t").ask()
+        self.assertEqual(e.exception.code, "codex_missing")
+
+
+class LocalWindowTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(settings.close_ui)
+        p = patch.object(server, "all_gpus", return_value=GPUS)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def req(self, url, form=None):
+        data = urllib.parse.urlencode(form, doseq=True).encode() if form is not None else None
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, data=data), timeout=5) as r:
+                return r.status, r.read().decode("utf-8")
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode("utf-8")
+
+    def test_token_required_and_save(self):
+        url = settings.open_ui()
+        base, token = url.split("/?t=")
+        self.assertTrue(base.startswith("http://127.0.0.1:"))
+        st, body = self.req(url)
+        self.assertEqual(st, 200)
+        self.assertIn("&lt;b&gt;3060", body)  # GPU 이름은 이스케이프
+        self.assertEqual(self.req(base + "/")[0], 403)
+        self.assertEqual(self.req(base + "/?t=wrong")[0], 403)
+        form = {"gpu": ["0", "1"], "prio_0": "2", "prio_1": "1", "gpu_mode": "first", "idle_unload_min": "15",
+                "profile": "throughput", "concurrency": "", "cpu_fallback": "on"}
+        self.assertEqual(self.req(base + "/save", {**form, "t": "wrong"})[0], 403)
+        self.assertEqual(self.req(base + "/save", form)[0], 403)
+        self.assertIsNone(settings.saved)
+        st, body = self.req(base + "/save", {**form, "t": token})
+        self.assertEqual(st, 200)  # 303 → 화면
+        self.assertIn("저장했습니다", body)
+        v = settings.values
+        self.assertEqual((v["gpus"], v["gpu_mode"], v["idle_unload_min"], v["profile"], v["concurrency"], v["cpu_fallback"], v["codex"]),
+                         ([1, 0], "first", 15, "throughput", None, True, False))
+        self.assertIsNotNone(settings.at)
+        self.req(base + "/save", {**form, "prio_0": "1", "prio_1": "2", "codex": "on", "t": token})
+        self.assertEqual((settings.values["gpus"], settings.values["codex"]), (None, True))  # 전부·번호 순서 = 기본(null)
+        settings.open_ui()  # 다시 열면 옛 토큰은 못 쓴다
+        self.assertEqual(self.req(base + "/save", {**form, "t": token})[0], 403)
+
+    def test_unload_button(self):
+        url = settings.open_ui()
+        base, token = url.split("/?t=")
+        loaded()
+        self.assertEqual(self.req(base + "/unload", {"t": "x"})[0], 403)
+        self.assertEqual(server.current.get("id"), "m")
+        _, body = self.req(base + "/unload", {"t": token})
+        self.assertEqual(server.current, {})
+        self.assertIn("VRAM 해제를 요청했습니다", body)
+
+
+if __name__ == "__main__":
+    unittest.main()
