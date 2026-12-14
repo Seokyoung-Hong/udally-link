@@ -68,6 +68,12 @@ class NormalizeTests(Base):
 
 
 class LastWriteWinsTests(Base):
+    def test_local_save_after_future_at(self):
+        """웹에서 받은 시각이 이 PC 시계보다 미래여도 로컬 변경이 그보다 뒤가 된다."""
+        self.assertTrue(settings.receive({"profile": "throughput"}, "2999-01-01T00:00:00+00:00"))
+        settings.update({"profile": "accuracy"})
+        self.assertGreater(settings.parse_at(settings.at), settings.parse_at("2999-01-01T00:00:00+00:00"))
+
     def test_newer_side_wins(self):
         mine = settings.update({"profile": "accuracy"})
         local_at = settings.at

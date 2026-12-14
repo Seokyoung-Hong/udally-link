@@ -14,7 +14,7 @@ import os
 import secrets
 import threading
 import urllib.parse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -127,7 +127,10 @@ def update(raw: dict) -> dict:
     """로컬 설정 창에서 바꿈: settings_at = 지금."""
     with _lock:
         new = normalize(raw)
-        _write(new, now_iso())
+        when = datetime.now(timezone.utc)
+        if (prev := parse_at(at)) and prev >= when:  # 시계가 뒤처진 PC에서도 로컬 변경이 이기게
+            when = prev + timedelta(microseconds=1)
+        _write(new, when.isoformat())
         _set(new)
         return new
 
