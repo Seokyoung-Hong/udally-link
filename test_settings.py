@@ -5,6 +5,7 @@
 import json
 import os
 import tempfile
+import time
 import unittest
 import urllib.error
 import urllib.parse
@@ -95,8 +96,12 @@ class ApplyTests(Base):
         self.assertEqual([g["index"] for g in backends.filtered(GPUS)], [1])
         settings.update({"gpu_mode": "first"})
         self.assertEqual([g["index"] for g in backends.filtered(GPUS)], [0])
-        settings.update({"gpus": [5]})  # 없는 GPU만 고르면 GPU를 쓰지 않는다
-        self.assertEqual(backends.filtered(GPUS), [])
+        settings.update({"gpus": [5]})  # 고른 GPU가 하나도 없으면(장치 바뀜) 경고하고 전부
+        with self.assertLogs("udally-link", "WARNING"):
+            self.assertEqual([g["index"] for g in backends.filtered(GPUS)], [0, 1])
+        self.assertEqual(backends.filtered([]), [])
+        settings.update({"gpus": [5, 1]})  # 일부만 없으면 있는 것만
+        self.assertEqual([g["index"] for g in backends.filtered(GPUS)], [1])
         settings.update({})
         self.assertEqual(len(backends.filtered(GPUS)), 2)
         self.assertGreaterEqual(server.CONCURRENCY, 1)
@@ -114,6 +119,32 @@ class ApplyTests(Base):
 
 
 class UnloadTests(Base):
+    def test_settings_change_while_loading_unloads_after_load(self):
+        server.load_lock.acquire()  # 모델을 올리는 중
+        try:
+            started = time.monotonic()
+            settings.update({"profile": "throughput"})
+            server.request_unload()  # 잠금을 기다리지 않고 바로 돌아온다
+            self.assertLess(time.monotonic() - started, 1)
+            self.assertTrue(server.unload_pending)
+            loaded()  # 올리기 끝
+        finally:
+            server.load_lock.release()
+        server.tick()
+        self.assertEqual(server.current, {})
+        self.assertFalse(server.unload_pending)
+
+    def test_rocm_restart_waits_for_ai_job(self):
+        loaded()
+        server.ai_hook = lambda: True
+        with patch.object(server.BACKEND, "no_unload", True), patch.object(server, "restart") as restart:
+            server.request_unload()
+            restart.assert_not_called()
+            server.ai_hook = lambda: False
+            server.tick()
+        restart.assert_called_once()
+
+
     def test_waits_for_job_and_in_flight_segments(self):
         loaded()
         busy = {"v": True}
@@ -161,7 +192,33 @@ class UnloadTests(Base):
         self.assertEqual(server.idle_s(now=130), 0)
 
 
+class WriteFailureTests(Base):
+    def test_write_error_keeps_loop_alive(self):
+        blocker = self.dir / "file"
+        blocker.write_text("x")
+        settings.path = blocker / "settings.json"  # 부모가 파일이라 쓸 수 없다
+        with self.assertLogs("udally-link.settings", "ERROR"):
+            settings.update({"profile": "accuracy"})
+        self.assertEqual(settings.values["profile"], "accuracy")
+        with patch.object(link, "call", return_value=(200, {"settings": {"profile": "throughput"},
+                                                             "settings_at": "2999-01-01T00:00:00Z"})), \
+                patch.object(server, "models_data", return_value=[]), patch.object(link, "codex_ready", return_value=None), \
+                patch.object(link, "codex_device", return_value={}), self.assertLogs("udally-link.settings", "ERROR"):
+            self.assertIsNone(link.Agent({"token": "t"}, sleep=lambda s: None).once())
+        self.assertEqual(settings.values["profile"], "throughput")
+
+
 class HeartbeatTests(Base):
+    def test_without_file_sends_effective_values_and_null_time(self):
+        sent = []
+        settings._set({**settings.DEFAULTS, "profile": "throughput", "concurrency": 6})  # 환경변수 반영값
+        with patch.object(link, "call", lambda *a, **k: sent.append(a[2]) or (200, {})), \
+                patch.object(server, "models_data", return_value=[]), patch.object(link, "codex_ready", return_value=None), \
+                patch.object(link, "codex_device", return_value={}):
+            link.Agent({"token": "t"}, sleep=lambda s: None).once()
+        self.assertEqual((sent[-1]["settings"]["profile"], sent[-1]["settings"]["concurrency"], sent[-1]["settings_at"]),
+                         ("throughput", 6, None))
+
     def test_send_and_receive(self):
         sent, reply = [], {}
 

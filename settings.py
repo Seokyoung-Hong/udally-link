@@ -110,12 +110,16 @@ def load(p) -> None:
 
 
 def _write(new: dict, when: str) -> None:
+    """파일에 쓰지 못해도(권한·디스크) 로그만 남기고 메모리 값은 바꾼다 — heartbeat 루프를 죽이지 않는다."""
     global saved, at
     if path:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"settings": new, "settings_at": when}, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, path)  # 원자적 쓰기
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"settings": new, "settings_at": when}, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, path)  # 원자적 쓰기
+        except OSError as e:
+            log.error("설정 파일을 쓰지 못했습니다(이번 실행 동안만 적용합니다): %s", e)
     saved, at = new, when
 
 

@@ -16,6 +16,7 @@ import ctypes
 import glob
 import importlib.util
 import json
+import logging
 import os
 import re
 import shutil
@@ -75,6 +76,7 @@ KOREAN = {BUZZ_KO: ("BuzzASR", "BuzzASR Korean (Whisper large-v3)", "BuzzASR/kor
 GPUS: list[int] | None = None
 GPU_MODE = "all"
 PROFILE: str | None = None
+_warned: dict = {}  # 같은 경고를 되풀이하지 않는다
 OOM = re.compile(r"out of (gpu |device )?memory|hipErrorOutOfMemory|CL_OUT_OF_RESOURCES|MEM_OBJECT_ALLOCATION", re.I)
 CT2_FILES = ["config.json", "preprocessor_config.json", "model.bin", "tokenizer.json", "vocabulary.*"]
 # Transformers 오프라인 전사에 필요한 파일만(.nemo·gguf 사본은 받지 않는다)
@@ -437,9 +439,12 @@ def pick(device: str = env("LINK_DEVICE", "auto"), nvidia=None, rocm=None, openv
 
 def filtered(gpus: list[dict]) -> list[dict]:
     """설정에서 고른 GPU를 우선순위 순서로. first 모드면 맨 앞 하나만."""
-    if GPUS is None:
+    by = {g["index"]: g for g in gpus}
+    out = [by[i] for i in GPUS if i in by] if GPUS is not None else list(gpus)
+    if GPUS is not None and gpus and not out:  # 장치가 바뀌어 고른 GPU가 하나도 없으면 조용히 CPU로 가지 않고 전부 쓴다
+        if _warned.get("gpus") != GPUS:
+            _warned["gpus"] = GPUS
+            logging.getLogger("udally-link").warning("설정에서 고른 GPU %s가 없어 모든 GPU를 씁니다(있는 GPU: %s).",
+                                                     GPUS, sorted(by))
         out = list(gpus)
-    else:
-        by = {g["index"]: g for g in gpus}
-        out = [by[i] for i in GPUS if i in by]
     return out[:1] if GPU_MODE == "first" else out

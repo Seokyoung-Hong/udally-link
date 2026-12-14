@@ -386,13 +386,16 @@ def apply_settings(old, new) -> None:
     _gpu_count = len(backends.filtered(BACKEND.gpus()))
     auto = max(3, _gpu_count) if _gpu_count else max(1, min(3, backends.available_cpus() // 4))
     CONCURRENCY = new["concurrency"] or auto
-    if old and any(old[k] != new[k] for k in settings.LOAD_KEYS) and current:
-        log.info("설정이 바뀌어 올라간 모델을 내립니다(작업 중이면 끝난 뒤).")
+    # 올라간 모델은 물론 지금 올리는 중인 모델도 올리기가 끝난 뒤 내린다(올리는 동안은 load_lock을 쥐고 있어 표시만 남는다)
+    if old and any(old[k] != new[k] for k in settings.LOAD_KEYS):
+        if current or load_lock.locked():
+            log.info("설정이 바뀌어 올라간 모델을 내립니다(올리는 중·작업 중이면 끝난 뒤).")
         request_unload()
 
 
 def request_unload() -> None:
-    """VRAM 즉시 해제(웹 버튼·트레이·로컬 창). 전사 작업·미리 전사가 도는 중이면 끝난 뒤 내린다."""
+    """VRAM 즉시 해제(웹 버튼·트레이·로컬 창). 전사 작업·미리 전사가 도는 중이면 끝난 뒤 내린다.
+    표시만 남기고 바로 돌아온다: 모델을 올리는 중이라 잠금이 잡혀 있으면 다음 tick(IDLE_TICK_S)이 처리한다."""
     global unload_pending
     unload_pending = True
     try_release()
@@ -400,19 +403,27 @@ def request_unload() -> None:
 
 def try_release() -> bool:
     global unload_pending
-    with load_lock:
+    if not load_lock.acquire(blocking=False):  # 올리는 중: 기다리지 않는다(heartbeat·트레이·로컬 창이 멈추지 않게)
+        return False
+    try:
         if not unload_pending or busy():
             return False
-        unload_pending = False
         if not current:
+            unload_pending = False
             return True
         if BACKEND.no_unload:  # ROCm: 해제하면 멈추는 버그 → 프로세스 재시작으로 대신한다
+            if ai_hook():  # 재시작은 AI 작업도 끊으므로 끝난 뒤
+                return False
+            unload_pending = False
             restart()
+        unload_pending = False
         model_id = current.get("id")
         unload()
         gc.collect()
         log.info("VRAM에서 모델을 내렸습니다: %s", model_id)
         return True
+    finally:
+        load_lock.release()
 
 
 def tick(now=None) -> None:

@@ -1047,7 +1047,8 @@ class Agent:
                            "loaded": server.current.get("id"), "idle_s": server.idle_s(), "settings_ui": 1},
                 "pre_busy": self.pre is not None,
                 "models": server.models_data(),
-                "settings": settings.saved, "settings_at": settings.at,  # 나중에 바꾼 쪽이 이긴다(파일이 없으면 둘 다 null)
+                # 나중에 바꾼 쪽이 이긴다. 파일이 없으면 지금 실제로 쓰는 값(환경변수 반영)과 settings_at=null(웹 표시용)
+                "settings": settings.saved or settings.values, "settings_at": settings.at,
                 # 유달리가 검증한 버전의 Codex CLI가 있고 상세 설정에서 끄지 않았을 때만 Codex 작업을 받는다
                 "ai": 1, "codex": 1 if settings.values["codex"] and codex_ready() else 0, "codex_policy": CODEX_POLICY,
                 "ai_job_id": self.ai.job["id"] if self.ai else None}
