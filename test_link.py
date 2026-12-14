@@ -90,6 +90,8 @@ class Core:
                     return self.reply(*core.heartbeat(b))
                 if "/codex-login/" in self.path:
                     return self.reply(*core.codex_login(b))
+                if self.path.endswith("/pre/7"):
+                    return self.reply(200, {"saved": len(b["rows"])})
                 self.reply(404)
 
             def do_PATCH(self):
@@ -101,6 +103,8 @@ class Core:
                 self.reply(*(core.progress(b) if "status" not in b else (200, {"status": b["status"], "cancel": False})))
 
             def do_GET(self):
+                if self.path.endswith("/pre/7/1"):
+                    return self.reply(200, raw=core.track.read_bytes())
                 m = re.search(r"/jobs/(\d+)/tracks/(\w+)$", self.path)
                 if m and m.group(2) in ("123", "456") and self.headers.get("Authorization") == "Bearer udl_secret_token_value":
                     return self.reply(200, raw=core.track.read_bytes())
@@ -179,6 +183,16 @@ assert not any(Path(tempfile.gettempdir()).glob("udally-link-*/track-123.ogg")) 
 assert link.Job({**job, "model": "nope"}, "t", url=core.url).go(no_sleep) == "failed"
 assert core.patches[-1]["error"] == "model_not_ready"
 
+# ---------- 회의 중 미리 전사(12-15): 구간 파일 통째 → 행만 POST, 못 받은 구간은 failed ----------
+pre = {"recording_id": 7, "model": "fake/model", "language": "ko", "glossary": "용어",
+       "segments": [{"seq": 1, "user_id": "123", "start_ms": 0, "duration_ms": 12000},
+                    {"seq": 2, "user_id": "123", "start_ms": 20000, "duration_ms": 3000}]}
+assert link.PreJob(pre, "udl_secret_token_value", url=core.url, run=fake_run).go() == 2
+p, b, _ = core.calls[-1]
+assert p.endswith("/pre/7") and b["rows"] == [{"seq": 1, "user_id": "123", "start_ms": 0, "text": "12000ms"},
+                                                {"seq": 2, "user_id": "123", "start_ms": 20000, "failed": True}], b
+assert link.PreJob({**pre, "model": "nope"}, "t", url=core.url).go() == 0
+
 # ---------- 취소: 진행 PATCH 응답 cancel → cancelled ----------
 link.REPORT_S = 0.05
 core.progress = lambda b: (200, {"status": "cancelling", "cancel": True})
@@ -200,6 +214,7 @@ a = link.Agent(link.load_link(), sleep=no_sleep, run=fake_run)
 assert a.once() is None and a.wait == 7 and pulled == ["fake/model"]
 beat = [b for p, b, _ in core.calls if p.endswith("/heartbeat")][-1]
 assert beat["job_id"] is None and beat["models"] == [{"id": "fake/model", "status": "ready"}] and beat["concurrency"] == server.CONCURRENCY
+assert beat["device"]["pre_transcribe"] == 1 and beat["pre_busy"] is False
 assert [c[2] for c in core.calls if c[0].endswith("/heartbeat")][-1] == "Bearer udl_secret_token_value"
 for _ in range(100):  # 작업 스레드가 도는 동안 job_id를 싣고, 새 작업은 받지 않는다
     if a.job is None:

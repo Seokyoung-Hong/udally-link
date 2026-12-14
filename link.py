@@ -441,6 +441,49 @@ class Job:
         return status
 
 
+class PreJob:
+    """회의 중 미리 전사(12-15): 유달리가 준 구간 파일을 통째로 전사해 행만 돌려준다.
+    실패한 구간은 회의 뒤 PC 자동 전사가 다시 한다. 취소되면 결과를 보내지 않는다."""
+
+    def __init__(self, pre: dict, token: str, url=None, run=None):
+        self.pre, self.token, self.url = pre, token, url
+        self.run = run or server.run
+        self.cancel = threading.Event()
+
+    def one(self, tmp: Path, g: dict) -> dict:
+        p = self.pre
+        row = {"seq": g["seq"], "user_id": str(g["user_id"]), "start_ms": g["start_ms"]}
+        f = tmp / f"{g['seq']}.ogg"
+        try:
+            if fetch_file(f"/pre/{p['recording_id']}/{g['seq']}", f, self.token, url=self.url) != 200:
+                raise LookupError("audio_unavailable")
+            chunks = list(pcm(f))
+            a = numpy.concatenate(chunks) if chunks else numpy.zeros(0, numpy.float32)
+            text = self.run(p["model"], a, p.get("language") or "ko", p.get("glossary") or None, self.cancel) if len(a) else ""
+            row.update(text_fields(text))
+        except Exception as e:  # 이 구간만 실패로 남긴다
+            log.warning("미리 전사 구간 %s 실패: %s", g["seq"], getattr(e, "detail", e))
+            row["failed"] = True
+        return row
+
+    def go(self) -> int:
+        p = self.pre
+        if p.get("model") not in server.PRESETS or server.status_of(p["model"])["status"] != "ready":
+            return 0
+        tmp = Path(tempfile.mkdtemp(prefix="udally-pre-"))
+        try:
+            rows = [self.one(tmp, g) for g in p.get("segments", []) if not self.cancel.is_set()]
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        if self.cancel.is_set():
+            return 0
+        try:
+            call("POST", f"/pre/{p['recording_id']}", {"rows": rows}, token=self.token, url=self.url)
+        except Offline:
+            return 0  # 2분 뒤 유달리가 다시 준다
+        return len(rows)
+
+
 # ---------- AI 작업(IMPL-PLAN-12 §6.4): 유달리가 준 메시지를 이 PC 안의 AI 서버로 보내고 결과만 보고 ----------
 AI_HOSTS = {"localhost", "host.docker.internal"}  # + 루프백 IP. LAN 주소는 UDALLY_AI_HOSTS(쉼표)로만
 AI_MAX_BYTES = 1 << 20  # AI 응답 상한
@@ -986,6 +1029,7 @@ class Agent:
     def __init__(self, link: dict, sleep=time.sleep, run=None):
         self.link, self.sleep, self.run = link, sleep, run
         self.job: Job | None = None
+        self.pre: PreJob | None = None
         self.ai: AiJob | None = None
         self.codex_login: CodexLogin | None = None
         self.fails, self.wait = 0, 5.0
@@ -993,7 +1037,8 @@ class Agent:
 
     def beat(self) -> dict:
         return {"version": server.VERSION, "job_id": self.job.job["id"] if self.job else None,
-                "concurrency": server.capacity(), "device": {**device_info(), "codex": codex_device()},
+                "concurrency": server.capacity(), "device": {**device_info(), "codex": codex_device(), "pre_transcribe": 1},
+                "pre_busy": self.pre is not None,
                 "models": server.models_data(),
                 "ai": 1, "codex": 1 if codex_ready() else 0, "codex_policy": CODEX_POLICY,  # 유달리가 검증한 버전의 Codex CLI가 있을 때만 Codex 작업을 받는다
                 "ai_job_id": self.ai.job["id"] if self.ai else None}
@@ -1024,6 +1069,9 @@ class Agent:
         if r.get("job") and self.job is None:  # PC 하나는 작업을 한 번에 하나만
             self.job = Job(r["job"], self.link["token"], url=self.link.get("url"), run=self.run)
             threading.Thread(target=self._work, args=(self.job,), daemon=True).start()
+        if r.get("pre") and self.pre is None:  # 회의 중 미리 전사(작업이 없을 때만 온다)
+            self.pre = PreJob(r["pre"], self.link["token"], url=self.link.get("url"), run=self.run)
+            threading.Thread(target=self._pre_work, args=(self.pre,), daemon=True).start()
         if r.get("ai_job") and self.ai is None:  # AI는 전사와 따로, 한 번에 하나
             self.ai = AiJob(r["ai_job"], self.link["token"], url=self.link.get("url"))
             threading.Thread(target=self._ai_work, args=(self.ai,), daemon=True).start()
@@ -1035,6 +1083,12 @@ class Agent:
             log.info("작업 %s 끝: %s", job.job["id"], job.go(self.sleep))
         finally:
             self.job = None
+
+    def _pre_work(self, job: PreJob) -> None:
+        try:
+            log.info("미리 전사 %s구간 보냄(회의 %s)", job.go(), job.pre.get("recording_id"))
+        finally:
+            self.pre = None
 
     def _ai_work(self, job: AiJob) -> None:
         try:
@@ -1073,7 +1127,7 @@ class Agent:
         while True:
             code = self.once()
             if code is not None:
-                for j in (self.job, self.ai):
+                for j in (self.job, self.pre, self.ai):
                     if j:
                         j.cancel.set()
                 return code
