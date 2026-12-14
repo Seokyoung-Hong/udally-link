@@ -65,12 +65,15 @@ CONCURRENCY = max(1, int(env("LINK_CONCURRENCY") or _default_concurrency))
 GPU_CTS = backends.CT2.gpu_cts
 log = logging.getLogger("udally-link")
 _handlers = [logging.StreamHandler()]
-if _log_file := env("LINK_LOG_FILE"):  # 창 없이 띄울 때(Windows 시작프로그램) 로그를 볼 곳. 5MB×2개로 돌린다
-    from logging.handlers import RotatingFileHandler
+if _log_file := env("LINK_LOG_FILE"):  # 창 없이 띄울 때(Windows 시작프로그램) 로그를 볼 곳
+    from logging.handlers import TimedRotatingFileHandler
 
+    # 하루마다 새 파일(link.log.YYYY-MM-DD), 최근 7일만 남긴다. 크기로만 돌리면 조용한 PC는 몇 달치가 한 파일에 쌓였다(12-14)
     os.makedirs(os.path.dirname(_log_file) or ".", exist_ok=True)
-    _handlers.append(RotatingFileHandler(_log_file, maxBytes=5_000_000, backupCount=1, encoding="utf-8"))
+    _handlers.append(TimedRotatingFileHandler(_log_file, when="midnight", backupCount=6, encoding="utf-8"))
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=_handlers)
+for _noisy in ("faster_whisper", "httpx"):  # 구간마다 "Processing audio…"·HF 조회 줄이 로그 대부분을 차지했다
+    logging.getLogger(_noisy).setLevel(logging.WARNING)
 
 
 def runtime(model_id: str):
