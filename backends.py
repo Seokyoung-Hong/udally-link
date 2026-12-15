@@ -95,6 +95,39 @@ def trim_memory() -> None:
         ctypes.windll.kernel32.SetProcessWorkingSetSize(ctypes.c_void_p(-1), everything, everything)
 
 
+class _MemoryStatus(ctypes.Structure):
+    _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [(n, ctypes.c_ulonglong) for n in (
+        "ram", "ram_free", "limit", "limit_free", "virtual", "virtual_free", "extended")]
+
+
+def _pagefile_auto() -> str | None:
+    """크기를 Windows가 정하는(기본값) 페이지 파일의 드라이브. 모자랄 때 저절로 커진다. 크기가 고정이거나 없으면 None."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management") as k:
+            files = winreg.QueryValueEx(k, "PagingFiles")[0]
+    except OSError:
+        return None
+    drive = next((f[:2] for f in files if f.startswith("?:") or f.endswith(" 0 0")), None)
+    return os.environ.get("SystemDrive", "C:") if drive == "?:" else drive
+
+
+def commit_free_mb() -> int | None:
+    """더 예약할 수 있는 가상 메모리(MB). Windows만: GPU에 올린 만큼 가상 메모리도 예약한다(WDDM). 모르면 None."""
+    if os.name != "nt":
+        return None
+    s = _MemoryStatus(length=ctypes.sizeof(_MemoryStatus))
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s)):
+        return None
+    grow = 0
+    if drive := _pagefile_auto():  # 한도 = RAM의 3배(최소 4GB), 디스크의 1/8, 남은 디스크 가운데 작은 쪽
+        now = max(0, s.limit - s.ram)
+        with contextlib.suppress(OSError):  # 드라이브를 못 읽으면 지금 한도만 본다
+            disk = shutil.disk_usage(drive + "\\")
+            grow = max(0, min(max(3 * s.ram, 4 << 30), disk.total // 8, now + disk.free - (2 << 30)) - now)
+    return (s.limit_free + grow) >> 20
+
+
 class _NvmlMemory(ctypes.Structure):
     _fields_ = [(n, ctypes.c_ulonglong) for n in ("total", "free", "used")]
 

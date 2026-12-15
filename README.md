@@ -191,6 +191,8 @@ LINK_API_KEY=... LINK_HOST=0.0.0.0 LINK_PORT=8000 uv run server.py
 | ④ GPU 없음 | CPU int8, 여유 RAM보다 크면 `fits:false` | CPU 컨테이너: 모든 프리셋 `cpu int8`, 3동시 200 |
 
 - **여러 GPU를 CTranslate2 한 모델로 묶지 않은 이유**: `device_index=[0,1]`은 계산 능력이 다른 GPU에서 `Cannot use multiple GPUs with different Compute Capabilities`로 실패했습니다(이 PC 실측). 그래서 GPU마다 모델을 따로 올리고, GPU마다 전용 스레드를 둡니다. 한 스레드가 두 GPU 모델을 번갈아 부르면 `CUDA failed with error invalid argument`가 났습니다(실측).
+- **가상 메모리 예약(Windows·NVIDIA)**: Windows는 GPU에 올린 만큼 가상 메모리도 예약합니다(WDDM). 모델을 올릴 때 예약 여유(자동 관리 페이지 파일이 커질 몫 포함)를 보고, 모자라면 GPU를 하나로 줄이고 그래도 모자라면 `int8_float16`으로 낮춥니다. `accuracy`와 `LINK_COMPUTE_TYPE` 고정에서는 GPU 수만 줄입니다. 12-16 실측(BuzzASR, 최고치): float16 GPU 2개 9.4GB·1개 5.4GB, int8_float16 1개 3.9GB.
+- **float16과 int8_float16의 정확도**(12-16, FLEURS ko_kr test 382문장, 8개 배치): BuzzASR 글자 오류율 4.65% / 4.62%, 5dB 백색소음을 섞으면 7.64% / 7.79%(차이 95% 구간 0.00~0.32%p). large-v3 4.68% / 4.70%. 속도 차이는 RTX 5060 Ti·3060에서 -6~+9%입니다. 소음에서 조금 나빠져 기본은 float16이고 메모리가 모자랄 때만 낮춥니다. 실제 회의 녹음으로는 재지 않았습니다.
 - **OOM**: 적재 중 OOM은 프로세스가 죽지 않고 `RuntimeError`로 잡히는 것을 확인했습니다(3060에 turbo 7번째 적재에서 OOM, 이후 같은 프로세스에서 전사 정상). 적재 중 OOM이면 한 단계 낮춰 바로 다시 올리고, 전사 중 OOM이면 그 요청만 503으로 실패시키고 다음 요청은 낮은 정밀도로 다시 올립니다. 전사 중 OOM은 재현하지 못했습니다(여유 57MB에서도 CTranslate2가 미리 잡아 둔 메모리로 정상 처리, 확인 불가). CPU에서 RAM이 바닥나면 운영체제가 프로세스를 죽일 수 있어 막지 못합니다.
 - GPU 실행이 OOM이 아닌 이유(라이브러리 누락 등)로 실패하면 이후 CPU만 씁니다(`LINK_CPU_FALLBACK=1`일 때).
 - 한 번에 한 모델만 메모리에 둡니다. 다른 모델로 바꾸면 이전 모델을 내리고 새로 올립니다.

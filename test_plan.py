@@ -10,7 +10,7 @@ from pathlib import Path
 
 os.environ["LINK_DEVICE"] = "cpu"
 import backends  # noqa: E402
-from server import plan  # noqa: E402
+from server import fit_commit, plan  # noqa: E402
 
 TURBO, LARGE = 1545, 2950  # model.bin MB(fp16)
 g = lambda i, free: {"index": i, "free_mb": free}  # noqa: E731
@@ -34,6 +34,18 @@ assert plan(TURBO, [], 8000, device="auto", forced=None)["device"] == "cpu"
 assert plan(LARGE, [], 1000, device="auto", forced=None)["fits"] is False
 # 크기를 아직 모르면 판단 보류
 assert plan(None, [], 8000)["fits"] is None
+
+# 예약할 가상 메모리(Windows): 넉넉하면 그대로, 모자라면 GPU 하나 → int8_float16, 끝까지 모자라도 거절하지 않는다
+two = plan(LARGE, [g(1, 13000), g(0, 11000)], 30000, device="auto", forced=None, gpu_workers=1)
+assert fit_commit(two, LARGE, 60000, True) is two and fit_commit(two, LARGE, None, True) is two
+pick = lambda free, q=True: (lambda r: (r["device"], r["compute_type"], r["gpus"]))(fit_commit(two, LARGE, free, q))  # noqa: E731
+assert pick(8000) == ("cuda:1", "float16", [1]), pick(8000)  # 우선순위가 앞선 GPU를 남긴다
+assert pick(5500) == ("cuda:1", "int8_float16", [1]) and pick(100) == ("cuda:1", "int8_float16", [1])
+assert pick(100, False) == ("cuda:1", "float16", [1])  # 정확성 우선·정밀도 고정이면 양자화하지 않는다
+cpu = plan(TURBO, [], 8000, device="auto", forced=None)
+assert fit_commit(cpu, TURBO, 100, True) is cpu
+free_commit = backends.commit_free_mb()
+assert (free_commit is None) if os.name != "nt" else free_commit > 0
 
 # 접두어: AMD rocm:0, Intel openvino:GPU.0(int4 단계)
 assert plan(TURBO, [g(0, 8000)], 8000, device="auto", forced=None, prefix="rocm")["device"] == "rocm:0"

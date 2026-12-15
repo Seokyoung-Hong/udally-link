@@ -123,6 +123,33 @@ def plan(weights_mb, gpus, ram_free_mb, level=0, device=DEVICE, forced=FORCED_CT
             "workers": conc, "need_mb": need}
 
 
+CUDA_COMMIT_MB = 1500  # CUDA·cuBLAS 몫. 한 번 올리면 프로그램을 끌 때까지 남는다
+
+
+def commit_need_mb(weights_mb: float, ct: str, gpus: int) -> int:
+    """Windows에서 CT2·CUDA 모델이 예약하는 가상 메모리의 최고치 추정.
+    12-16 실측(BuzzASR 2,944MB): float16 1개 5.4GB·2개 9.4GB, int8_float16 1개 3.9GB."""
+    return round(CUDA_COMMIT_MB + gpus * (weights_mb * (1 if ct in ("float16", "bfloat16") else 2 if ct == "float32" else 0.5) + 1000))
+
+
+COMMIT_SPARE_MB = 1024  # 다른 프로그램 몫
+
+
+def fit_commit(p: dict, weights_mb: float, free_mb: int | None, quantize: bool) -> dict:
+    """예약할 가상 메모리가 모자라면 GPU 수를 줄이고, 하나로도 모자라면 int8_float16으로 낮춘다(quantize일 때만).
+    어림값이므로 거절하지는 않는다: 끝까지 모자라면 가장 작은 구성으로 시도한다."""
+    if free_mb is None or not p.get("gpus"):
+        return p
+    cts = [p["compute_type"]] + (["int8_float16"] if quantize and p["compute_type"] == "float16" else [])
+    options = [(n, ct) for ct in cts for n in range(len(p["gpus"]) if ct == cts[0] else 1, 0, -1)]
+    n, ct = next((o for o in options if commit_need_mb(weights_mb, o[1], o[0]) + COMMIT_SPARE_MB <= free_mb), options[-1])
+    if (n, ct) == (len(p["gpus"]), p["compute_type"]):
+        return p
+    used = p["gpus"][:n]  # 설정의 우선순위 순서
+    return {**p, "gpus": used, "compute_type": ct, "device": p["device"].split(":")[0] + ":" + ",".join(map(str, used)),
+            "need_mb": need_mb(weights_mb, ct, p["workers"])}
+
+
 # ---------- 장비 ----------
 gpu_broken: list[str] = []  # GPU 실행이 OOM 말고 다른 이유로 실패하면(라이브러리 누락 등) 이후 CPU만 쓴다
 
@@ -478,9 +505,19 @@ def load(model_id: str) -> dict:
         if current and BACKEND.no_unload:
             restart()
         unload()
+        if not weights.get(model_id) and (hit := local(model_id)):  # 켜자마자 올리면 크기를 아직 모른다
+            weights[model_id] = rt.weights(file_sizes(hit[1]), model_id, hit[0] or rt.cpu_ct)
         while True:
             weights.setdefault(model_id, 0)
             p = plan_for(model_id, gpus(rt), ram_free_mb(), levels.get(model_id, 0))
+            if rt.name == "cuda":
+                wanted, free = p, backends.commit_free_mb()
+                if free is not None and any(i is not None for i, _ in _pools):
+                    free += CUDA_COMMIT_MB  # 전에 올린 적이 있으면 이미 잡혀 있다(두 번 세지 않는다)
+                p = fit_commit(p, weights[model_id], free, quantize=PROFILE != "accuracy" and not FORCED_CT)
+                if p is not wanted:
+                    log.warning("예약할 수 있는 가상 메모리가 %sMB뿐이라 %s %s 대신 %s %s로 올립니다.", free,
+                                wanted["device"], wanted["compute_type"], p["device"], p["compute_type"])
             if not p["fits"]:
                 raise HTTPException(503, f"이 장비의 메모리로는 {model_id}를 올릴 수 없습니다(필요 약 {p.get('need_mb')}MB).")
             try:
