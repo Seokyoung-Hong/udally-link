@@ -19,6 +19,11 @@
 장치별 실행부는 backends.py. 이 파일은 그 위에 HTTP 규약, 메모리 계획, OOM 강등만 얹는다. 환경변수는 README 참고.
 """
 
+import os
+
+# numpy의 OpenBLAS는 불러오는 순간 CPU 스레드마다 버퍼를 잡는다(24스레드 PC에서 약 220MB). 전사 계산은 CT2·Torch가 하므로 하나면 된다.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
 import asyncio
 import contextlib
 import faulthandler
@@ -26,7 +31,6 @@ import fnmatch
 import gc
 import logging
 import math
-import os
 import re
 import secrets
 import sys
@@ -433,6 +437,7 @@ def try_release() -> bool:
         model_id = current.get("id")
         unload()
         gc.collect()
+        backends.trim_memory()
         log.info("VRAM에서 모델을 내렸습니다: %s", model_id)
         return True
     finally:
@@ -496,6 +501,7 @@ def load(model_id: str) -> dict:
                 touch()
                 runtime_errors.pop(model_id, None)
                 rtf.pop(model_id, None)
+                backends.trim_memory()
                 log.info("모델 올림 %s %s %s", model_id, p["device"], p["compute_type"])
                 return current
             except Exception as e:

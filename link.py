@@ -628,8 +628,19 @@ CODEX_ENV = ("PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC"
              "NODE_EXTRA_CA_CERTS")
 
 
+CODEX_FIND_S = 60
+_codex_path: tuple = (None, None, None)  # (찾은 시각, PATH, 결과). PATH를 다 뒤지는 일이라 heartbeat마다 하지 않는다
+
+
 def codex_bin() -> str | None:
-    return env("LINK_CODEX_BIN") or shutil.which("codex")
+    global _codex_path
+    if fixed := env("LINK_CODEX_BIN"):
+        return fixed
+    at, path, found = _codex_path
+    if at is None or path != os.environ.get("PATH") or time.monotonic() - at > CODEX_FIND_S:
+        found = shutil.which("codex")
+        _codex_path = (time.monotonic(), os.environ.get("PATH"), found)
+    return found
 
 
 CODEX_POLICY = 3  # 유달리에 알리는 Codex 정책 판: 기능 허용 목록·검증 버전 목록·로그인 시도 구분(2), 하위 에이전트 뺀 모델 목록(3)

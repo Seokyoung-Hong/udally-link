@@ -87,7 +87,50 @@ OV_REPOS = {"Systran/faster-whisper-small": "OpenVINO/whisper-small",
 OV_SUFFIX = {"float16": "fp16", "int8": "int8", "int4": "int4"}
 
 
+def trim_memory() -> None:
+    """쓰지 않는 RAM을 Windows에 돌려준다. CUDA·cuBLAS는 모델을 내려도 올릴 때 쓴 약 1.1GB를 계속 쥐고 있다(이 PC 실측).
+    다시 쓰는 부분만 저절로 돌아오므로 다음 모델을 올리는 시간은 같다."""
+    if os.name == "nt":
+        everything = ctypes.c_size_t(-1)
+        ctypes.windll.kernel32.SetProcessWorkingSetSize(ctypes.c_void_p(-1), everything, everything)
+
+
+class _NvmlMemory(ctypes.Structure):
+    _fields_ = [(n, ctypes.c_ulonglong) for n in ("total", "free", "used")]
+
+
+_nvml = None  # NVML 라이브러리. 한 번 실패하면 False(nvidia-smi로 조회)
+
+
+def _nvml_gpus() -> list[dict] | None:
+    """nvidia-smi와 같은 값을 프로세스를 띄우지 않고 읽는다(heartbeat가 5초마다 부른다). 못 읽으면 None."""
+    global _nvml
+    if _nvml is False:
+        return None
+    try:
+        if _nvml is None:
+            lib = ctypes.CDLL("nvml.dll" if os.name == "nt" else "libnvidia-ml.so.1")
+            if lib.nvmlInit_v2():
+                raise OSError("nvmlInit")
+            _nvml = lib
+        n, out = ctypes.c_uint(), []
+        if _nvml.nvmlDeviceGetCount_v2(ctypes.byref(n)):
+            raise OSError("nvmlDeviceGetCount")
+        for i in range(n.value):
+            h, name, mem = ctypes.c_void_p(), ctypes.create_string_buffer(96), _NvmlMemory()
+            if (_nvml.nvmlDeviceGetHandleByIndex_v2(i, ctypes.byref(h)) or _nvml.nvmlDeviceGetName(h, name, 96)
+                    or _nvml.nvmlDeviceGetMemoryInfo(h, ctypes.byref(mem))):
+                raise OSError("nvmlDevice")
+            out.append({"index": i, "name": name.value.decode(), "total_mb": mem.total >> 20, "free_mb": mem.free >> 20})
+        return out
+    except (OSError, AttributeError, UnicodeDecodeError):  # 드라이버 없음·실행 중 드라이버 교체
+        _nvml = False
+        return None
+
+
 def nvidia_gpus() -> list[dict]:
+    if (found := _nvml_gpus()) is not None:
+        return found
     if not shutil.which("nvidia-smi"):
         return []
     try:

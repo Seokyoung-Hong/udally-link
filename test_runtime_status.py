@@ -61,6 +61,18 @@ class RuntimeStatusTests(unittest.TestCase):
         })
         self.assertFalse(s.current)
 
+    def test_memory_and_idle_cost(self):
+        self.assertTrue(os.environ["OPENBLAS_NUM_THREADS"])
+        s.backends.trim_memory()  # 어느 OS에서든 예외 없이 끝난다
+        with patch.object(s.backends, "_nvml", None), patch.object(s.backends.ctypes, "CDLL", side_effect=OSError), \
+                patch.object(s.backends.shutil, "which", return_value=None):
+            self.assertEqual(s.backends.nvidia_gpus(), [])  # NVIDIA 없는 PC
+            self.assertIs(s.backends._nvml, False)  # 다음부터는 다시 찾지 않는다
+        with patch.object(s.backends, "_nvml_gpus", return_value=[{"index": 0}]), \
+                patch.object(s.backends.subprocess, "run") as run:
+            s.backends.nvidia_gpus()
+            run.assert_not_called()  # heartbeat마다 프로세스를 띄우지 않는다
+
 
 if __name__ == "__main__":
     unittest.main()
