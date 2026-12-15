@@ -4,6 +4,7 @@
 
 import json
 import os
+import re
 import tempfile
 import time
 import unittest
@@ -16,6 +17,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 os.environ["LINK_DEVICE"] = "cpu"
+os.environ["LINK_LOG_FILE"] = ""  # 설치된 프로그램의 실제 로그에 쓰지 않는다
 import backends
 import link
 import server
@@ -65,6 +67,29 @@ class NormalizeTests(Base):
         self.assertEqual(settings.values["profile"], "accuracy")
         settings.load(self.dir / "none.json")  # 파일이 없으면 환경변수, heartbeat에는 null
         self.assertEqual((settings.saved, settings.at), (None, None))
+
+
+class PackagingTests(unittest.TestCase):
+    def test_every_local_module_is_shipped(self):
+        """settings.py가 패키지 목록에서 빠져 설치본이 시작하지 못했다(12-15)."""
+        root = Path(__file__).parent
+        listed = set(re.findall(r'"(\w+)"', re.search(r"py-modules = \[(.*?)\]", (root / "pyproject.toml").read_text(encoding="utf-8"), re.DOTALL)[1]))
+        used = {m for f in listed for m in re.findall(r"^\s*(?:import|from) (\w+)", (root / f"{f}.py").read_text(encoding="utf-8"), re.MULTILINE)
+                if (root / f"{m}.py").exists()}
+        self.assertLessEqual(used, listed)
+        copied = set(re.findall(r"(\w+)\.py", re.search(r"^COPY server\.py.*$", (root / "Dockerfile").read_text(encoding="utf-8"), re.MULTILINE)[0]))
+        self.assertLessEqual(listed - {"tray"}, copied)  # tray는 Windows 전용
+
+
+class GpuThreadTests(Base):
+    def test_unload_keeps_gpu_threads(self):
+        """GPU 두 개에서 전용 스레드를 끝내면 CTranslate2가 프로세스를 죽인다 → 내려도 남겨 다시 쓴다."""
+        pool = server.pool_for(1, 2)
+        server.current.update(id="m", plan={}, workers=[[object(), 0, pool, {}]])
+        server.unload()
+        self.assertEqual(server.current, {})
+        self.assertEqual(pool.submit(lambda: 1).result(), 1)
+        self.assertIs(server.pool_for(1, 2), pool)
 
 
 class LastWriteWinsTests(Base):

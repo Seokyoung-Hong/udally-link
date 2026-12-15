@@ -21,6 +21,7 @@
 
 import asyncio
 import contextlib
+import faulthandler
 import fnmatch
 import gc
 import logging
@@ -72,6 +73,9 @@ if _log_file := env("LINK_LOG_FILE"):  # 창 없이 띄울 때(Windows 시작프
     # 하루마다 새 파일(link.log.YYYY-MM-DD), 최근 7일만 남긴다. 크기로만 돌리면 조용한 PC는 몇 달치가 한 파일에 쌓였다(12-14)
     os.makedirs(os.path.dirname(_log_file) or ".", exist_ok=True)
     _handlers.append(TimedRotatingFileHandler(_log_file, when="midnight", backupCount=6, encoding="utf-8"))
+    # CUDA 라이브러리가 프로세스를 abort시키면 link.log에는 아무것도 안 남는다 → 그때의 스택을 여기에
+    _crash_file = open(Path(_log_file).with_name("crash.log"), "a", encoding="utf-8")
+    faulthandler.enable(_crash_file)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=_handlers)
 for _noisy in ("faster_whisper", "httpx"):  # 구간마다 "Processing audio…"·HF 조회 줄이 로그 대부분을 차지했다
     logging.getLogger(_noisy).setLevel(logging.WARNING)
@@ -340,9 +344,18 @@ def is_oom(e: Exception) -> bool:
     return bool(OOM.search(str(e))) or isinstance(e, MemoryError)
 
 
+# GPU 전용 스레드 묶음. 모델을 내려도 끝내지 않고 다음 모델이 다시 쓴다: GPU 두 개에 올린 뒤 이 스레드가 끝나면
+# CTranslate2가 프로세스를 abort시킨다(12-15 이 PC 실측: 5060 Ti + 3060, 기다렸다 끝내도 같음). (GPU, 스레드 수)마다 하나.
+_pools: dict = {}
+
+
+def pool_for(index: int | None, workers: int) -> ThreadPoolExecutor:
+    if (index, workers) not in _pools:
+        _pools[index, workers] = ThreadPoolExecutor(workers)
+    return _pools[index, workers]
+
+
 def unload() -> None:
-    for w in current.get("workers", []):
-        w[2].shutdown(wait=False)
     current.clear()
 
 
@@ -473,8 +486,8 @@ def load(model_id: str) -> dict:
                 # CTranslate2가 "CUDA failed with error invalid argument"로 실패한다(이 PC 실측).
                 models = [rt.open(path, i, p["compute_type"], p["workers"]) for i in p["gpus"]] or \
                          [rt.open(path, None, p["compute_type"], p["workers"])]
-                workers = [[m, 0, ThreadPoolExecutor(p["workers"]), {"seconds": 0.0, "rtf": None}]
-                           for m in models]
+                workers = [[m, 0, pool_for(i, p["workers"]), {"seconds": 0.0, "rtf": None}]
+                           for m, i in zip(models, p["gpus"] or [None])]
                 # 1초 무음으로 한 번 돌려 본다: CUDA 라이브러리 누락(cublas64_12.dll 등)과 첫 실행 지연을 여기서 치른다.
                 for w in workers:
                     w[2].submit(lambda m=w[0]: list(m.transcribe(

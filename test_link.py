@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy
 
 tmp = Path(tempfile.mkdtemp())
-os.environ.update(STT_DEVICE="cpu", STT_LINK_FILE=str(tmp / "link.json"), UDALLY_URL="http://127.0.0.1:1")  # 옛 이름도 읽는다
+os.environ.update(STT_DEVICE="cpu", STT_LINK_FILE=str(tmp / "link.json"), UDALLY_URL="http://127.0.0.1:1", LINK_LOG_FILE="")  # 옛 이름도 읽는다
 
 import link  # noqa: E402
 import server  # noqa: E402

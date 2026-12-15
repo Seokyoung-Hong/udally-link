@@ -94,4 +94,5 @@ def run(link: dict, agent) -> int:
         threading.Thread(target=watch, daemon=True).start()
 
     icon.run(setup)
+    server.log.info("유달리 링크를 끝냅니다(코드 %s).", result["code"])
     return result["code"]
