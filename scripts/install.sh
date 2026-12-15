@@ -7,7 +7,7 @@ set -eu
 
 # ---------- 릴리스 값(.github/workflows/release.yml이 채운다) ----------
 VERSION="0.1.0"
-COMMIT="e1e02b7d4656f7dfb3d71baae5a74a745bc694fd"
+COMMIT="e462899ca70a76ce4ab33a217e2f227e7ca761b9"
 IMAGE="ghcr.io/seokyoung-hong/udally-link"
 REPO="https://github.com/Seokyoung-Hong/udally-link"
 DIGEST_CPU=""
