@@ -7,7 +7,6 @@ settings.json(link.json과 같은 폴더) = {"settings": {...}, "settings_at": "
 """
 
 import contextlib
-import html
 import json
 import logging
 import os
@@ -150,57 +149,7 @@ def receive(raw, when) -> bool:
 
 
 # ---------- 로컬 설정 창(127.0.0.1 임의 포트, 열 때마다 새 토큰) ----------
-_ui: dict = {}  # {"http", "token"}
-CSS = ("body{font:15px/1.6 system-ui,sans-serif;max-width:640px;margin:32px auto;padding:0 16px;color:#222}"
-       "h1{font-size:20px}fieldset{border:0;border-top:1px solid #ddd;padding:12px 0;margin:0}"
-       "legend{font-weight:600}table{border-collapse:collapse}td,th{padding:4px 8px;text-align:left}"
-       "button{font:inherit;padding:6px 16px;margin-top:12px}.msg{background:#eef6ee;padding:8px 12px}"
-       ".muted{color:#666;font-size:13px}")
-MESSAGES = {"saved": "저장했습니다. 모델 관련 설정은 다음 모델 올리기부터 적용됩니다.",
-            "unload": "VRAM 해제를 요청했습니다. 작업 중이면 끝난 뒤 내립니다."}
-
-
-def _opt(value, current, label) -> str:
-    return f'<option value="{value}"{" selected" if value == current else ""}>{label}</option>'
-
-
-def page(msg: str = "") -> str:
-    import server
-    v, t = values, _ui["token"]
-    all_g = server.all_gpus()
-    chosen = v["gpus"] if v["gpus"] is not None else [g["index"] for g in all_g]
-    rows = "".join(
-        f'<tr><td><input type="checkbox" name="gpu" value="{g["index"]}"{" checked" if g["index"] in chosen else ""}></td>'
-        f'<td>{g["index"]}</td><td>{html.escape(str(g["name"]))}</td><td>{round(g["total_mb"] / 1024, 1)}GB</td>'
-        f'<td><input type="number" name="prio_{g["index"]}" min="1" max="99" style="width:4em" '
-        f'value="{chosen.index(g["index"]) + 1 if g["index"] in chosen else len(all_g)}"></td></tr>' for g in all_g)
-    gpu_box = (f'<table><tr><th>사용</th><th>번호</th><th>이름</th><th>VRAM</th><th>우선순위</th></tr>{rows}</table>'
-               '<p class="muted">우선순위 숫자가 작을수록 먼저 씁니다. 하나도 고르지 않으면 모든 GPU를 씁니다.</p>'
-               if all_g else "<p>쓸 수 있는 GPU가 없습니다.</p>")
-    idle = server.idle_s()
-    status = (f'지금 올라간 모델: <b>{html.escape(server.current.get("id") or "없음")}</b>'
-              + (f" · 마지막 작업 뒤 {idle}초" if idle is not None else ""))
-    note = f'<p class="msg">{html.escape(MESSAGES.get(msg, ""))}</p>' if msg in MESSAGES else ""
-    return f"""<!doctype html><html lang="ko"><meta charset="utf-8"><title>유달리 링크 설정</title>
-<style>{CSS}</style><h1>유달리 링크 설정</h1>{note}<p>{status}</p>
-<form method="post" action="/save"><input type="hidden" name="t" value="{t}">
-<fieldset><legend>GPU</legend>{gpu_box}
-<p><label>사용 방식 <select name="gpu_mode">{_opt("all", v["gpu_mode"], "고른 GPU 모두에 올려 병렬로 처리합니다")}
-{_opt("first", v["gpu_mode"], "우선 GPU 하나만 씁니다")}</select></label></p></fieldset>
-<fieldset><legend>VRAM 자동 해제</legend><select name="idle_unload_min">
-{"".join(_opt(m, v["idle_unload_min"], f"{m}분 동안 작업이 없으면 내립니다" if m else "끄기") for m in IDLE_MINUTES)}</select></fieldset>
-<fieldset><legend>성능</legend>
-<p><label>처리 방식 <select name="profile">{_opt("accuracy", v["profile"], "정확도 우선")}{_opt("balanced", v["profile"], "균형")}
-{_opt("throughput", v["profile"], "처리량 우선")}</select></label></p>
-<p><label>동시 처리 <input type="number" name="concurrency" min="1" max="32" style="width:5em"
-value="{v["concurrency"] or ""}"></label> <span class="muted">비우면 자동입니다.</span></p>
-<p><label><input type="checkbox" name="cpu_fallback"{" checked" if v["cpu_fallback"] else ""}>
-GPU 메모리가 부족하면 CPU로 처리합니다</label></p></fieldset>
-<fieldset><legend>Codex</legend><label><input type="checkbox" name="codex"{" checked" if v["codex"] else ""}>
-Codex AI 작업을 받습니다</label></fieldset>
-<button type="submit">저장</button></form>
-<form method="post" action="/unload"><input type="hidden" name="t" value="{t}"><button type="submit">VRAM 해제</button></form>
-<p class="muted">웹(유달리 '내 PC')에서도 같은 설정을 바꿀 수 있습니다. 나중에 바꾼 쪽이 적용됩니다.</p></html>"""
+_ui: dict = {}  # {"http", "token"}. 화면은 settings_page.py
 
 
 def parse_form(form: dict, all_g: list) -> dict:
@@ -236,16 +185,18 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")  # 주소의 토큰이 새지 않게
         self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; "
+                         "img-src data:; font-src data:; form-action 'self'")
         if location:
             self.send_header("Location", location)
         self.end_headers()
         self.wfile.write(data)
 
     def _ok(self, token) -> bool:
+        import settings_page
         if token and secrets.compare_digest(str(token), _ui.get("token", "")):
             return True
-        self._send(403, "<p>이 주소는 만료되었습니다. 알림 영역의 유달리 링크 메뉴에서 [설정]을 다시 열어 주세요.</p>")
+        self._send(403, settings_page.expired())
         return False
 
     def do_GET(self):
@@ -253,10 +204,12 @@ class _Handler(BaseHTTPRequestHandler):
         q = urllib.parse.parse_qs(u.query)
         if u.path != "/" or not self._ok((q.get("t") or [""])[0]):
             return None if u.path == "/" else self._send(404)
-        self._send(200, page((q.get("msg") or [""])[0]))
+        import settings_page
+        self._send(200, settings_page.page((q.get("msg") or [""])[0], _ui["token"]))
 
     def do_POST(self):
         import server
+        import updater
         n = int(self.headers.get("Content-Length") or 0)
         if n > 65536:
             return self._send(413)
@@ -265,10 +218,18 @@ class _Handler(BaseHTTPRequestHandler):
             return None
         if self.path == "/save":
             update(parse_form(form, server.all_gpus()))
+            if "update_form" in form:
+                updater.set_auto("auto_update" in form)
             msg = "saved"
         elif self.path == "/unload":
             server.request_unload()
             msg = "unload"
+        elif self.path == "/check" and updater.supported():
+            updater.check()
+            msg = "" if updater.error else "checked"
+        elif self.path == "/update" and updater.supported():
+            updater.request()
+            msg = "update" if updater.pending else "checked"
         else:
             return self._send(404)
         self._send(303, location=f"/?t={_ui['token']}&msg={msg}")

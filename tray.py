@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """Windows 알림 영역 아이콘: udally-link connect --tray.
 연결 루프(link.Agent)는 뒤 스레드에서 돌고, 아이콘은 상태(연결됨·전사 중·닿지 않음)를 보여 준다.
-메뉴: 유달리에서 이 PC 보기 · 설정 · VRAM 해제 · 로그 보기 · 끝내기. 이미 켜져 있으면 새로 띄우지 않고 유달리 화면만 연다."""
+메뉴: 유달리에서 이 PC 보기 · 설정 · VRAM 해제 · 업데이트 · 로그 보기 · 끝내기. 이미 켜져 있으면 새로 띄우지 않고 유달리 화면만 연다."""
 
 import base64
 import ctypes
@@ -13,6 +13,7 @@ import webbrowser
 
 import server
 import settings
+import updater
 
 COLORS = {"online": (46, 160, 67), "busy": (31, 111, 235), "offline": (140, 140, 140)}
 TITLES = {"online": "연결됨", "busy": "작업 중", "offline": "유달리에 닿지 않음"}
@@ -64,10 +65,30 @@ def run(link: dict, agent) -> int:
         if log_file and os.path.exists(log_file):
             os.startfile(log_file)
 
+    def update(icon, item):
+        def go():
+            updater.check()
+            updater.request()
+            icon.notify(updater.error or ("새 버전으로 업데이트합니다. 진행 중인 작업이 끝나면 잠시 껐다가 다시 켭니다."
+                                          if updater.pending else "최신 버전입니다."), "유달리 링크")
+        threading.Thread(target=go, daemon=True).start()
+
+    def idle() -> bool:
+        login = agent.codex_login
+        return not (agent.job or agent.pre or agent.ai or server.downloading or (login and not login.done.is_set()))
+
+    def quit_for_update():
+        # 설치가 이 프로세스를 강제로 끄기 전에 스스로 끝난다(종료가 막혀도 15초 뒤에는 끝낸다)
+        timer = threading.Timer(15, os._exit, (0,))
+        timer.daemon = True
+        timer.start()
+        icon.stop()
+
     menu = pystray.Menu(
         pystray.MenuItem("유달리에서 이 PC 보기", lambda i, it: open_page(link), default=True),
         pystray.MenuItem("설정", lambda i, it: webbrowser.open(settings.open_ui())),
         pystray.MenuItem("VRAM 해제", lambda i, it: server.request_unload()),
+        pystray.MenuItem("업데이트", update, visible=lambda it: updater.supported()),
         pystray.MenuItem("로그 보기", open_log, enabled=lambda it: bool(log_file)),
         pystray.MenuItem("끝내기", lambda i, it: i.stop()),
     )
@@ -92,6 +113,7 @@ def run(link: dict, agent) -> int:
         icon.visible = True
         threading.Thread(target=work, daemon=True).start()
         threading.Thread(target=watch, daemon=True).start()
+        updater.start(link["url"], idle, quit_for_update)
 
     icon.run(setup)
     server.log.info("유달리 링크를 끝냅니다(코드 %s).", result["code"])

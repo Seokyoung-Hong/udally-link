@@ -34,4 +34,4 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = ["settings", "server", "link", "backends", "whisper_runtime", "tray"]
+py-modules = ["settings", "settings_page", "updater", "server", "link", "backends", "whisper_runtime", "tray"]

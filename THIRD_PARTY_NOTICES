@@ -112,3 +112,9 @@ PyPI의 `rocm`·`rocm-sdk-core` 이름 패키지는 쓰지 않습니다.
 python:3.12-slim (Debian) 위에 만듭니다. 각 Debian 패키지의 라이선스는 /usr/share/doc/<패키지>/copyright,
 정확한 버전의 소스는 https://snapshot.debian.org/ (패키지 목록: dpkg -l). 이 패키지들은 별개 프로그램으로 함께 담긴 것(aggregate)입니다.
 CPython: PSF License 2.0.
+
+
+글꼴
+----
+- Jua — Copyright 2018 The Jua Project Authors, SIL Open Font License 1.1. 로컬 설정 창의 제목 글자만 추린 woff2를 settings_page.py에 넣었습니다.
+  전문: licenses/OFL-1.1-Jua.txt. 원본: https://github.com/google/fonts/tree/main/ofl/jua

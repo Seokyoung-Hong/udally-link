@@ -12,6 +12,8 @@ try {
 # Run이 Python stdout을 파이프로 받으므로 CP949 대신 읽는 쪽과 같은 UTF-8을 쓴다.
 $env:PYTHONIOENCODING = 'utf-8'
 Set-StrictMode -Version 2
+# PowerShell 진행 막대는 화면 위쪽을 덮어 다른 출력과 겹친다(이 스크립트 안에서만 끈다)
+$ProgressPreference = 'SilentlyContinue'
 
 # ---------- 릴리스 값(.github/workflows/release.yml이 채운다) ----------
 $Version = '0.1.0'
@@ -45,10 +47,52 @@ if ($UdallyUrl -notmatch '^(https://|http://(127\.0\.0\.1|localhost|host\.docker
 function Say($t) { Write-Host $t }
 function Run([string]$exe, [string[]]$argv) {
   if ($Dry) { Say ("[dry-run] $exe " + ($argv -join ' ')); return 0 }
-  Write-Progress -Activity '유달리 PC 연결 설치' -Status "$exe 실행 중"
-  try { & $exe @argv | Out-Host; $code = $LASTEXITCODE }
-  finally { Write-Progress -Activity '유달리 PC 연결 설치' -Completed }
-  return $code
+  & $exe @argv | Out-Host
+  return $LASTEXITCODE
+}
+# 오래 걸리고 출력이 많은 명령: 출력은 로그 파일로, 화면에는 경과 시간 한 줄만. 실패하면 로그 끝을 보여 준다.
+function RunLogged([string]$label, [string]$exe, [string[]]$argv) {
+  if ($Dry) { Say ("[dry-run] $exe " + ($argv -join ' ')); return 0 }
+  $log = Join-Path $env:TEMP 'udally-link-install.log'
+  $quoted = @($argv | ForEach-Object { '"' + $_ + '"' })
+  $p = Start-Process $exe -ArgumentList $quoted -NoNewWindow -PassThru -RedirectStandardError $log
+  $null = $p.Handle  # 핸들을 잡아 두지 않으면 PowerShell 5.1에서 ExitCode가 비어 있다
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  do {
+    $done = $p.WaitForExit(1000)
+    if (-not [Console]::IsOutputRedirected) { Write-Host -NoNewline ("`r  {0} {1}:{2:00}" -f $label, [int][Math]::Floor($sw.Elapsed.TotalMinutes), $sw.Elapsed.Seconds) }
+  } until ($done)
+  Write-Host ''
+  if ($p.ExitCode -ne 0) {
+    Get-Content $log -Encoding UTF8 -Tail 30 | ForEach-Object { Say $_ }
+    Say "전체 로그: $log"
+  }
+  return $p.ExitCode
+}
+# uv는 내려받기에 실패하면 이미 설치된 것까지 지운다. 설치하는 동안 옮겨 두고(그동안 사용자가 다시 켜지도 못한다) 실패하면 되돌린다.
+function InstallTool([string[]]$argv, [string]$exe) {
+  if ($Dry) { $null = RunLogged '설치' uv $argv; return }
+  $tool = Join-Path (& uv tool dir) 'udally-link'
+  $bak = "$tool-backup"; $exeBak = "$exe.backup"
+  if (Test-Path $bak) { if (Test-Path $tool) { Remove-Item -Recurse -Force $tool } }  # 지난 설치가 중간에 끊겼다 — 옮겨 둔 쪽이 온전하다
+  elseif (Test-Path $tool) {
+    for ($i = 1; ; $i++) {  # 방금 끈 프로그램이 파일을 놓을 때까지 기다린다
+      try { Move-Item $tool $bak; break } catch { if ($i -ge 20) { throw '유달리 링크가 아직 실행 중이라 설치할 수 없습니다. 알림 영역에서 끝낸 뒤 다시 실행해 주세요.' }; Start-Sleep -Milliseconds 500 }
+    }
+    if (Test-Path $exe) { Move-Item -Force $exe $exeBak }
+  }
+  $ok = $false
+  try { $ok = (RunLogged '내려받아 설치하는 중(처음에는 몇 분 걸립니다)' uv $argv) -eq 0 }
+  finally {
+    if (-not $ok -and (Test-Path $bak)) {
+      if (Test-Path $tool) { Remove-Item -Recurse -Force $tool }
+      Move-Item $bak $tool
+      if (Test-Path $exeBak) { Move-Item -Force $exeBak $exe }
+      Say '설치하지 못해 이전 버전으로 되돌렸습니다.'
+    }
+  }
+  if (-not $ok) { throw 'uv 설치에 실패했습니다.' }
+  Remove-Item -Recurse -Force $bak, $exeBak -ErrorAction SilentlyContinue
 }
 function Quiet([string]$exe, [string[]]$argv) {
   $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
@@ -248,6 +292,7 @@ function DockerInstall($kind) {
 # 두 벌이 함께 돌면 유달리에 PC가 둘로 보이고 작업을 나눠 받는다. 컨테이너의 연결 토큰은 uv 쪽에 연결이 없을 때만
 # 옮겨 써서(같은 PC 항목·모델 설정 유지) 다시 연결하지 않게 한다. 받은 모델(볼륨)은 남긴다.
 function RemoveDockerInstall {
+  if ((GetEnv 'UDALLY_UPDATE' '') -eq '1') { return }  # 자동 업데이트: 이미 uv로 옮겨 온 PC다
   if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { return }
   if (-not (Quiet docker @('info'))) { Say 'Docker가 꺼져 있어 Docker로 설치한 이전 버전이 있는지 확인하지 못했습니다. 있다면 Docker를 켠 뒤 이 명령을 다시 실행해 주세요.'; return }
   $linkFile = Join-Path $env:APPDATA 'udally-link\link.json'
@@ -323,10 +368,10 @@ function UvInstall($kind) {
   Say "udally-link $Version ($kind, uv)를 설치합니다."
   # 실행 중이면 Windows가 exe를 잠가 uv가 덮어쓰지 못한다(업데이트 실패). 설치 전에 끈다(자식 python까지).
   if (-not $Dry) { Get-Process -Name 'udally-link' -ErrorAction SilentlyContinue | ForEach-Object { & cmd.exe /c "taskkill /PID $($_.Id) /T /F >nul 2>&1" } }
-  if ((Run uv (@('tool', 'install', '--force', '--python', '3.12', "udally-link$extra @ $src") + $with)) -ne 0) { throw 'uv 설치에 실패했습니다.' }
+  $exe = Join-Path $bin 'udally-link.exe'
+  InstallTool (@('tool', 'install', '--force', '--python', '3.12', "udally-link$extra @ $src") + $with) $exe
   SaveOptions
   $env:UDALLY_URL = $UdallyUrl
-  $exe = Join-Path $bin 'udally-link.exe'
   if ((Run $exe @('connect', '--until-linked')) -ne 0) { throw '연결하지 못했습니다.' }
   # 자동 시작: 시작프로그램 폴더 바로가기. 관리자 권한 불필요.
   # 콘솔 창을 띄우지 않는다: conhost --headless(Windows 10 1809+)로 실행하고 로그는 파일(LINK_LOG_FILE)로 남긴다.
