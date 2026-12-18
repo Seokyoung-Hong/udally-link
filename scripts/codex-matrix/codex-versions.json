@@ -686,5 +686,29 @@
    "version_out": "codex-cli 0.178.0",
    "why": "multi_agent_visible"
   }
+ },
+ "0.179.0": {
+  "disabled": 196,
+  "features_sha": "81c59b0bfdb284c6",
+  "model": "gpt-6-luna",
+  "ok": false,
+  "probe": 3,
+  "seen": [
+   "spawn_agent"
+  ],
+  "tested": "2026-12-18",
+  "version_out": "codex-cli 0.179.0",
+  "why": "multi_agent_visible",
+  "windows": {
+   "disabled": 196,
+   "features_sha": "81c59b0bfdb284c6",
+   "ok": false,
+   "seen": [
+    "spawn_agent"
+   ],
+   "tested": "2026-12-18",
+   "version_out": "codex-cli 0.179.0",
+   "why": "multi_agent_visible"
+  }
  }
 }
