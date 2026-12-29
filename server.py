@@ -524,12 +524,13 @@ def load(model_id: str) -> dict:
                 path = local_path(model_id, p["compute_type"] if cts_of(model_id) != [None] else None)
                 if not path:
                     raise HTTPException(409, f"모델이 준비되지 않았습니다: {model_id}")
-                # GPU마다 모델 하나 + 전용 스레드 묶음. 한 스레드가 여러 GPU의 모델을 번갈아 부르면
+                # GPU마다 모델 하나 + 전용 스레드 묶음. 한 스레드가 여러 GPU의 모델을 번갈아 다루면
                 # CTranslate2가 "CUDA failed with error invalid argument"로 실패한다(이 PC 실측).
-                models = [rt.open(path, i, p["compute_type"], p["workers"]) for i in p["gpus"]] or \
-                         [rt.open(path, None, p["compute_type"], p["workers"])]
-                workers = [[m, 0, pool_for(i, p["workers"]), {"seconds": 0.0, "rtf": None}]
-                           for m, i in zip(models, p["gpus"] or [None])]
+                # 여는 것도 전용 스레드에서 한다: 요청 스레드에서 열면 내렸다 다시 올릴 때 같은 오류가 나고,
+                # 그 스레드가 끝나는 순간 프로세스가 죽는다(12-29).
+                pools = [(i, pool_for(i, p["workers"])) for i in p["gpus"] or [None]]
+                models = [pool.submit(rt.open, path, i, p["compute_type"], p["workers"]).result() for i, pool in pools]
+                workers = [[m, 0, pool, {"seconds": 0.0, "rtf": None}] for m, (_, pool) in zip(models, pools)]
                 # 1초 무음으로 한 번 돌려 본다: CUDA 라이브러리 누락(cublas64_12.dll 등)과 첫 실행 지연을 여기서 치른다.
                 for w in workers:
                     w[2].submit(lambda m=w[0]: list(m.transcribe(

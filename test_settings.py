@@ -6,6 +6,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 import time
 import unittest
 import urllib.error
@@ -90,6 +91,28 @@ class GpuThreadTests(Base):
         self.assertEqual(server.current, {})
         self.assertEqual(pool.submit(lambda: 1).result(), 1)
         self.assertIs(server.pool_for(1, 2), pool)
+
+    def test_models_open_on_their_gpu_thread(self):
+        """요청 스레드에서 GPU 두 개의 모델을 열면, 내렸다 다시 올릴 때 "invalid argument"로 실패하고
+        그 스레드가 끝나면서 프로세스가 죽는다(12-29) → 여는 것도 GPU마다 남아 있는 전용 스레드에서 한다."""
+        opened = []
+
+        def open_(path, index, ct, workers):
+            opened.append((index, threading.get_ident()))
+            return SimpleNamespace(transcribe=lambda *a, **k: ([], None))
+
+        rt = SimpleNamespace(name="fake", gpu_error="cuda", open=open_)
+        plan = {"fits": True, "device": "cuda:1,0", "gpus": [1, 0], "compute_type": "float16", "workers": 1}
+        with patch.object(server, "runtime", return_value=rt), patch.object(server, "gpus", return_value=[]), \
+                patch.object(server, "plan_for", return_value=plan), patch.object(server, "cts_of", return_value=[None]), \
+                patch.object(server, "local_path", return_value="x"), patch.dict(server.weights, {"m": 1}):
+            for _ in range(2):  # 요청마다 다른 스레드가 올린다
+                t = threading.Thread(target=server.load, args=("m",))
+                t.start()
+                t.join()
+                server.unload()
+        gpu_thread = {i: server.pool_for(i, 1).submit(threading.get_ident).result() for i in (1, 0)}
+        self.assertEqual(opened, [(i, gpu_thread[i]) for i in (1, 0, 1, 0)])
 
 
 class LastWriteWinsTests(Base):
