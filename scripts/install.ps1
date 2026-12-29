@@ -17,7 +17,7 @@ $ProgressPreference = 'SilentlyContinue'
 
 # ---------- 릴리스 값(.github/workflows/release.yml이 채운다) ----------
 $Version = '0.1.0'
-$Commit = '83dd83664a05083c90d4e6dbadf0f7b2d5de5961'
+$Commit = 'bc515472f1cae825a440499143d767ce4468826c'
 $Image = 'ghcr.io/seokyoung-hong/udally-link'
 $Repo = 'https://github.com/Seokyoung-Hong/udally-link'
 $Digest = @{ cpu = ''; cuda = ''; openvino = '' }
