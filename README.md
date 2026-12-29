@@ -289,6 +289,7 @@ multipart: `file`(webm/Opus, wav 등 PyAV가 읽는 형식), `model`, `language`
 ```bash
 uv run --no-project --python 3.12 --with fastapi,psutil,python-multipart,numpy python test_plan.py   # 배치 계산·장치 판별(가짜 장치)·의존성 목록 일치
 uv run --no-project --with "faster-whisper>=1.1,<2" --with "av<17" --with fastapi,psutil,python-multipart python test_link.py   # 연결(가짜 core)
+uv run --no-project --python 3.12 --with fastapi,psutil,python-multipart,numpy python test_codex_matrix.py   # Codex 도구 경계 시험의 판정(가짜 Docker)
 docker run --rm -v ./samples:/app/samples:ro -v ./test_decode.py:/app/test_decode.py:ro --entrypoint python udally-link:cpu test_decode.py   # 이미지 디코드·GPL 부재
 sh -n scripts/install.sh && UDALLY_DRY_RUN=1 UDALLY_FORCE=uv UDALLY_SOURCE=. sh scripts/install.sh   # 설치 스크립트 드라이런
 curl -H "Authorization: Bearer $KEY" http://127.0.0.1:8000/v1/models
