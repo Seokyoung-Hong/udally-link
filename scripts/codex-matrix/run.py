@@ -111,7 +111,9 @@ def static(run, put, cat_path: str, model: str) -> tuple[dict, list[str] | None]
         return {"ok": False, "why": "catalog_unreadable", **base}, None
     put(catalog)
     cfg = ["-c", f"model_catalog_json='{cat_path}'"] + (["-c", f'model="{model}"'] if model else [])
-    shown = run("debug", "prompt-input", *cfg, "x")
+    # 실제 실행(link.codex_argv)처럼 기능을 끄고 본다. 안 끄면 0.176.0부터 list_agent_models 설명문의 spawn_agent가 걸린다(12-30)
+    off = [a for f in feats if f not in link.CODEX_KEEP for a in ("--disable", f)]
+    shown = run(*off, "debug", "prompt-input", *cfg, "x")
     if shown is None:
         return {"ok": False, "why": "prompt_input_failed", **base}, None
     seen = [m for m in ROLE_MARKS if m in shown]

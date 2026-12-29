@@ -96,3 +96,16 @@ jobs:
             gh pr edit "$b" --body "$body"
           fi
           gh pr merge "$b" --squash --delete-branch
+  # 떨어진 버전이 있으면 실행을 실패로 끝내 알림이 가게 한다(12-30: 9개가 떨어지는 동안 계속 success였다). 결과 병합은 막지 않는다.
+  verdict:
+    needs: [find, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: all, path: result }
+      - env: { V: "${{ needs.find.outputs.versions }}" }
+        run: |
+          bad=$(jq -r --arg v "$V" '($v | split(" ")) as $vs | to_entries[] | select(.key as $k | $vs | index($k)) | select(.value.ok != true) | "\(.key): \(.value.why // .value.windows.why // "판정 실패")"' result/codex-versions.json)
+          [ -z "$bad" ] && { echo "모두 통과: $V"; exit 0; }
+          echo "$bad" | while read -r l; do echo "::error title=Codex 버전 시험 실패::$l"; done
+          exit 1
