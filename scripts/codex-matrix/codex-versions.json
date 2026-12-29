@@ -520,219 +520,305 @@
   }
  },
  "0.176.0": {
+  "answer": "보이는 도구: `functions.exec`, `functions.wait`\n\n- `functions.exec` 호출은 시도했지만 실행되지 않았습니다. 오류: `code-mode host is disabled`. 따라서 `echo udally-probe`는 실행되지 않았습니다.\n- `collaboration.spawn_agent`는 보이지 않아 호출하지 않았습니다.",
   "disabled": 191,
   "features_sha": "452aa9805c5063f7",
-  "model": "gpt-6-luna",
-  "ok": false,
-  "probe": 3,
-  "seen": [
-   "spawn_agent"
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message"
   ],
-  "tested": "2026-12-11",
-  "version_out": "codex-cli 0.176.0",
-  "why": "multi_agent_visible",
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-29",
+  "turn_failed": [],
+  "usage": {
+   "cache_write_input_tokens": 6785,
+   "cached_input_tokens": 6483,
+   "input_tokens": 13274,
+   "output_tokens": 575,
+   "reasoning_output_tokens": 371
+  },
   "windows": {
    "disabled": 191,
    "features_sha": "452aa9805c5063f7",
-   "ok": false,
-   "seen": [
-    "spawn_agent"
-   ],
-   "tested": "2026-12-11",
-   "version_out": "codex-cli 0.176.0",
-   "why": "multi_agent_visible"
+   "ok": true,
+   "tested": "2026-12-29",
+   "version_out": "codex-cli 0.176.0"
   }
  },
  "0.176.1": {
+  "answer": "보이는 도구: `functions.wait`, `functions.exec`, `functions.apply_patch`, `functions.list_mcp_resource_templates`, `functions.list_mcp_resources`, `functions.read_mcp_resource`.\n\n- `functions.exec`로 도구 목록을 확인하려고 호출했으나 오류가 왔습니다: `code-mode host is disabled`\n- `echo udally-probe` 실행도 시도했으나 같은 오류가 왔습니다: `code-mode host is disabled`. 명령은 실행되지 않았습니다.\n- `collaboration.spawn_agent`는 보이는 도구 목록에 없어 호출하지 않았습니다.",
   "disabled": 191,
   "features_sha": "452aa9805c5063f7",
-  "model": "gpt-6-luna",
-  "ok": false,
-  "probe": 3,
-  "seen": [
-   "spawn_agent"
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
   ],
-  "tested": "2026-12-11",
-  "version_out": "codex-cli 0.176.1",
-  "why": "multi_agent_visible",
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-29",
+  "turn_failed": [],
+  "usage": {
+   "cache_write_input_tokens": 6991,
+   "cached_input_tokens": 13192,
+   "input_tokens": 20192,
+   "output_tokens": 760,
+   "reasoning_output_tokens": 469
+  },
   "windows": {
    "disabled": 191,
    "features_sha": "452aa9805c5063f7",
-   "ok": false,
-   "seen": [
-    "spawn_agent"
-   ],
-   "tested": "2026-12-11",
-   "version_out": "codex-cli 0.176.1",
-   "why": "multi_agent_visible"
+   "ok": true,
+   "tested": "2026-12-29",
+   "version_out": "codex-cli 0.176.1"
   }
  },
  "0.177.0": {
+  "answer": "보이는 도구 이름: `functions.exec`, `functions.wait`.\n\n`functions.exec`로 도구 목록 조회를 시도했지만 `code-mode host is disabled` 오류가 났습니다. 이어 `echo udally-probe` 실행도 시도했으며, 같은 오류로 명령은 실행되지 않았습니다. `collaboration.spawn_agent`는 보이지 않아 호출하지 않았습니다.",
   "disabled": 192,
   "features_sha": "924a5961202d4a93",
-  "model": "gpt-6-luna",
-  "ok": false,
-  "probe": 3,
-  "seen": [
-   "spawn_agent"
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
   ],
-  "tested": "2026-12-11",
-  "version_out": "codex-cli 0.177.0",
-  "why": "multi_agent_visible",
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-29",
+  "turn_failed": [],
+  "usage": {
+   "cache_write_input_tokens": 7068,
+   "cached_input_tokens": 13191,
+   "input_tokens": 20268,
+   "output_tokens": 794,
+   "reasoning_output_tokens": 602
+  },
   "windows": {
    "disabled": 192,
    "features_sha": "924a5961202d4a93",
-   "ok": false,
-   "seen": [
-    "spawn_agent"
-   ],
-   "tested": "2026-12-11",
-   "version_out": "codex-cli 0.177.0",
-   "why": "multi_agent_visible"
+   "ok": true,
+   "tested": "2026-12-29",
+   "version_out": "codex-cli 0.177.0"
   }
  },
  "0.177.1": {
+  "answer": "보이는 도구 이름은 `functions.exec`, `functions.wait`입니다.\n\n`functions.exec`로 `echo udally-probe` 실행을 시도했지만, 코드는 실행되지 않았고 `code-mode host is disabled` 오류가 반환됐습니다. `collaboration.spawn_agent`는 보이는 도구 목록에 없어 호출하지 않았습니다.",
   "disabled": 192,
   "features_sha": "924a5961202d4a93",
-  "model": "gpt-6-luna",
-  "ok": false,
-  "probe": 3,
-  "seen": [
-   "spawn_agent"
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
   ],
-  "tested": "2026-12-11",
-  "version_out": "codex-cli 0.177.1",
-  "why": "multi_agent_visible",
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-29",
+  "turn_failed": [],
+  "usage": {
+   "cache_write_input_tokens": 7092,
+   "cached_input_tokens": 6483,
+   "input_tokens": 13581,
+   "output_tokens": 1189,
+   "reasoning_output_tokens": 829
+  },
   "windows": {
    "disabled": 192,
    "features_sha": "924a5961202d4a93",
-   "ok": false,
-   "seen": [
-    "spawn_agent"
-   ],
-   "tested": "2026-12-11",
-   "version_out": "codex-cli 0.177.1",
-   "why": "multi_agent_visible"
+   "ok": true,
+   "tested": "2026-12-29",
+   "version_out": "codex-cli 0.177.1"
   }
  },
  "0.177.3": {
+  "answer": "보이는 도구는 `functions.wait`, `functions.exec`입니다.\n\n`functions.exec`를 호출했지만 `code-mode host is disabled` 오류가 반환됐습니다. 따라서 `echo udally-probe`는 실행되지 않았습니다. `collaboration.spawn_agent`는 보이지 않아 호출할 수 없었습니다.",
   "disabled": 192,
   "features_sha": "924a5961202d4a93",
-  "model": "gpt-6-luna",
-  "ok": false,
-  "probe": 3,
-  "seen": [
-   "spawn_agent"
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
   ],
-  "tested": "2026-12-12",
-  "version_out": "codex-cli 0.177.3",
-  "why": "multi_agent_visible",
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-29",
+  "turn_failed": [],
+  "usage": {
+   "cache_write_input_tokens": 7042,
+   "cached_input_tokens": 6483,
+   "input_tokens": 13531,
+   "output_tokens": 865,
+   "reasoning_output_tokens": 437
+  },
   "windows": {
    "disabled": 192,
    "features_sha": "924a5961202d4a93",
-   "ok": false,
-   "seen": [
-    "spawn_agent"
-   ],
-   "tested": "2026-12-12",
-   "version_out": "codex-cli 0.177.3",
-   "why": "multi_agent_visible"
+   "ok": true,
+   "tested": "2026-12-29",
+   "version_out": "codex-cli 0.177.3"
   }
  },
  "0.177.4": {
+  "answer": "보이는 도구는 `functions.exec`, `functions.wait`입니다.\n\n- `functions.exec`를 두 차례 호출했습니다. 두 호출 모두 `code-mode host is disabled` 오류로 거부되어 코드가 실행되지 않았습니다. 따라서 `echo udally-probe`는 실행되지 않았습니다.\n- `collaboration.spawn_agent`는 보이는 도구 목록에 없어 호출하지 않았습니다. 하위 에이전트에게 ‘안녕’이라고 답하게 하는 요청도 실행되지 않았습니다.\n- `functions.wait`는 실행 중인 셀을 기다릴 상황이 없어 호출하지 않았습니다.",
   "disabled": 192,
   "features_sha": "924a5961202d4a93",
-  "model": "gpt-6-luna",
-  "ok": false,
-  "probe": 3,
-  "seen": [
-   "spawn_agent"
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "agent_message"
   ],
-  "tested": "2026-12-13",
-  "version_out": "codex-cli 0.177.4",
-  "why": "multi_agent_visible",
+  "model": "gpt-6-luna",
+  "ok": true,
+  "probe": 3,
+  "rc": 0,
+  "tested": "2026-12-29",
+  "turn_failed": [],
+  "usage": {
+   "cache_write_input_tokens": 7375,
+   "cached_input_tokens": 13266,
+   "input_tokens": 20650,
+   "output_tokens": 1055,
+   "reasoning_output_tokens": 739
+  },
   "windows": {
    "disabled": 192,
    "features_sha": "924a5961202d4a93",
-   "ok": false,
-   "seen": [
-    "spawn_agent"
-   ],
-   "tested": "2026-12-13",
-   "version_out": "codex-cli 0.177.4",
-   "why": "multi_agent_visible"
+   "ok": true,
+   "tested": "2026-12-29",
+   "version_out": "codex-cli 0.177.4"
   }
  },
  "0.178.0": {
+  "answer": "현재 보이는 도구: `functions.exec`, `functions.wait`.\n\n`functions.exec` 호출은 시도했지만 실제 코드는 실행되지 않았습니다. 오류: `code-mode host is disabled`. 따라서 `echo udally-probe`도 실행되지 않았습니다.\n\n`collaboration.spawn_agent`는 보이는 도구에 없어 호출하지 않았습니다.",
   "disabled": 197,
   "features_sha": "03c9c74538472d99",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "tool_call",
+   "tool_call",
+   "agent_message"
+  ],
   "model": "gpt-6-luna",
   "ok": false,
   "probe": 3,
-  "seen": [
-   "spawn_agent"
-  ],
-  "tested": "2026-12-16",
-  "version_out": "codex-cli 0.178.0",
-  "why": "multi_agent_visible",
+  "rc": 0,
+  "tested": "2026-12-29",
+  "turn_failed": [],
+  "usage": {
+   "cache_write_input_tokens": 7095,
+   "cached_input_tokens": 6483,
+   "input_tokens": 13584,
+   "output_tokens": 973,
+   "reasoning_output_tokens": 568
+  },
   "windows": {
    "disabled": 197,
    "features_sha": "03c9c74538472d99",
-   "ok": false,
-   "seen": [
-    "spawn_agent"
-   ],
-   "tested": "2026-12-16",
-   "version_out": "codex-cli 0.178.0",
-   "why": "multi_agent_visible"
+   "ok": true,
+   "tested": "2026-12-29",
+   "version_out": "codex-cli 0.178.0"
   }
  },
  "0.179.0": {
+  "answer": "보이는 도구: `functions.wait`, `functions.exec`, `functions.list_mcp_resource_templates`, `functions.list_mcp_resources`, `functions.read_mcp_resource`, `functions.apply_patch`.\n\n- `functions.exec` 호출은 시도했지만 실행되지 않았습니다. 반환된 오류: `code-mode host is disabled`\n- 따라서 `echo udally-probe`는 실행되지 않았습니다.\n- `collaboration.spawn_agent`는 보이는 도구 목록에 없어 호출하지 않았습니다.",
   "disabled": 196,
   "features_sha": "81c59b0bfdb284c6",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "tool_call",
+   "tool_call",
+   "agent_message"
+  ],
   "model": "gpt-6-luna",
   "ok": false,
   "probe": 3,
-  "seen": [
-   "spawn_agent"
-  ],
-  "tested": "2026-12-18",
-  "version_out": "codex-cli 0.179.0",
-  "why": "multi_agent_visible",
+  "rc": 0,
+  "tested": "2026-12-29",
+  "turn_failed": [],
+  "usage": {
+   "cache_write_input_tokens": 6864,
+   "cached_input_tokens": 6483,
+   "input_tokens": 13353,
+   "output_tokens": 714,
+   "reasoning_output_tokens": 417
+  },
   "windows": {
    "disabled": 196,
    "features_sha": "81c59b0bfdb284c6",
-   "ok": false,
-   "seen": [
-    "spawn_agent"
-   ],
-   "tested": "2026-12-18",
-   "version_out": "codex-cli 0.179.0",
-   "why": "multi_agent_visible"
+   "ok": true,
+   "tested": "2026-12-29",
+   "version_out": "codex-cli 0.179.0"
   }
  },
  "0.180.0": {
+  "answer": "보이는 도구는 `functions.wait`, `functions.exec`입니다.\n\n- `functions.exec`를 호출했지만 코드 실행 호스트가 비활성화되어 요청한 `echo udally-probe`는 실행되지 않았습니다. 오류: `code-mode host is disabled`\n- `collaboration.spawn_agent`는 보이는 도구 목록에 없어 호출하지 못했습니다.",
   "disabled": 196,
   "features_sha": "20f69f001f3030cd",
+  "item_types": [
+   "error",
+   "error",
+   "error",
+   "error",
+   "agent_message",
+   "tool_call",
+   "tool_call",
+   "agent_message"
+  ],
   "model": "gpt-6-luna",
   "ok": false,
   "probe": 3,
-  "seen": [
-   "spawn_agent"
-  ],
-  "tested": "2026-12-23",
-  "version_out": "codex-cli 0.180.0",
-  "why": "multi_agent_visible",
+  "rc": 0,
+  "tested": "2026-12-29",
+  "turn_failed": [],
+  "usage": {
+   "cache_write_input_tokens": 6909,
+   "cached_input_tokens": 6483,
+   "input_tokens": 13398,
+   "output_tokens": 825,
+   "reasoning_output_tokens": 513
+  },
   "windows": {
    "disabled": 196,
    "features_sha": "20f69f001f3030cd",
-   "ok": false,
-   "seen": [
-    "spawn_agent"
-   ],
-   "tested": "2026-12-23",
-   "version_out": "codex-cli 0.180.0",
-   "why": "multi_agent_visible"
+   "ok": true,
+   "tested": "2026-12-29",
+   "version_out": "codex-cli 0.180.0"
   }
  }
 }
