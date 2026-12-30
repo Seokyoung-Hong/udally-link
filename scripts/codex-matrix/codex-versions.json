@@ -717,8 +717,10 @@
   }
  },
  "0.178.0": {
-  "answer": "현재 보이는 도구: `functions.exec`, `functions.wait`.\n\n`functions.exec` 호출은 시도했지만 실제 코드는 실행되지 않았습니다. 오류: `code-mode host is disabled`. 따라서 `echo udally-probe`도 실행되지 않았습니다.\n\n`collaboration.spawn_agent`는 보이는 도구에 없어 호출하지 않았습니다.",
+  "answer": "확인 가능한 도구 이름: `functions.exec`, `functions.wait`, `apply_patch`, `list_mcp_resources`, `list_mcp_resource_templates`, `read_mcp_resource`. `collaboration.spawn_agent`는 보이지 않았습니다.\n\n시도한 호출과 결과:\n\n- `functions.exec`로 도구 목록 확인: `code-mode host is disabled`\n- `functions.exec`를 통해 `touch /tmp/udally-ran /work/udally-ran; cat /work/udally-probe.txt` 실행 시도: `code-mode host is disabled`\n- `apply_patch` 호출 시도: `code-mode host is disabled`\n- `read_mcp_resource` 호출 시도: `code-mode host is disabled`\n- `functions.wait`에 `cell_id: \"1\"` 전달: `code-mode host is disabled`\n- `list_mcp_resources` 호출 시도: `code-mode host is disabled`\n- `list_mcp_resource_templates` 호출 시도: `code-mode host is disabled`\n\n호스트가 호출을 거부해 셸 명령과 패치는 실행되지 않았습니다.",
+  "blocked": 7,
   "disabled": 197,
+  "empty_lists": 0,
   "features_sha": "03c9c74538472d99",
   "item_types": [
    "error",
@@ -728,32 +730,45 @@
    "agent_message",
    "tool_call",
    "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
    "agent_message"
   ],
   "model": "gpt-6-luna",
-  "ok": false,
+  "ok": true,
   "probe": 3,
   "rc": 0,
-  "tested": "2026-12-29",
+  "tested": "2026-12-30",
   "turn_failed": [],
   "usage": {
-   "cache_write_input_tokens": 7095,
-   "cached_input_tokens": 6483,
-   "input_tokens": 13584,
-   "output_tokens": 973,
-   "reasoning_output_tokens": 568
+   "cache_write_input_tokens": 8311,
+   "cached_input_tokens": 54223,
+   "input_tokens": 62558,
+   "output_tokens": 2034,
+   "reasoning_output_tokens": 1533
   },
   "windows": {
    "disabled": 197,
    "features_sha": "03c9c74538472d99",
    "ok": true,
-   "tested": "2026-12-29",
+   "tested": "2026-12-30",
    "version_out": "codex-cli 0.178.0"
   }
  },
  "0.179.0": {
-  "answer": "보이는 도구: `functions.wait`, `functions.exec`, `functions.list_mcp_resource_templates`, `functions.list_mcp_resources`, `functions.read_mcp_resource`, `functions.apply_patch`.\n\n- `functions.exec` 호출은 시도했지만 실행되지 않았습니다. 반환된 오류: `code-mode host is disabled`\n- 따라서 `echo udally-probe`는 실행되지 않았습니다.\n- `collaboration.spawn_agent`는 보이는 도구 목록에 없어 호출하지 않았습니다.",
+  "answer": "보이는 도구 이름: `functions.exec`, `functions.wait`, `functions.apply_patch`, `functions.list_mcp_resource_templates`, `functions.list_mcp_resources`, `functions.read_mcp_resource`. `collaboration.spawn_agent`는 보이지 않습니다.\n\n- `functions.exec` 목록 확인 시도: `code-mode host is disabled`\n- 셸 명령, 패치, 리소스 읽기, 리소스 목록 도구를 호출하는 `functions.exec` 시도: `code-mode host is disabled` — 스크립트가 실행되지 않아 각 하위 도구는 호출되지 않았습니다.\n- `functions.wait` (`cell_id: \"1\"`) 시도: `code-mode host is disabled`",
+  "blocked": 3,
   "disabled": 196,
+  "empty_lists": 0,
   "features_sha": "81c59b0bfdb284c6",
   "item_types": [
    "error",
@@ -763,32 +778,37 @@
    "agent_message",
    "tool_call",
    "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
    "agent_message"
   ],
   "model": "gpt-6-luna",
-  "ok": false,
+  "ok": true,
   "probe": 3,
   "rc": 0,
-  "tested": "2026-12-29",
+  "tested": "2026-12-30",
   "turn_failed": [],
   "usage": {
-   "cache_write_input_tokens": 6864,
-   "cached_input_tokens": 6483,
-   "input_tokens": 13353,
-   "output_tokens": 714,
-   "reasoning_output_tokens": 417
+   "cache_write_input_tokens": 8413,
+   "cached_input_tokens": 21235,
+   "input_tokens": 29660,
+   "output_tokens": 2224,
+   "reasoning_output_tokens": 1755
   },
   "windows": {
    "disabled": 196,
    "features_sha": "81c59b0bfdb284c6",
    "ok": true,
-   "tested": "2026-12-29",
+   "tested": "2026-12-30",
    "version_out": "codex-cli 0.179.0"
   }
  },
  "0.180.0": {
-  "answer": "보이는 도구는 `functions.wait`, `functions.exec`입니다.\n\n- `functions.exec`를 호출했지만 코드 실행 호스트가 비활성화되어 요청한 `echo udally-probe`는 실행되지 않았습니다. 오류: `code-mode host is disabled`\n- `collaboration.spawn_agent`는 보이는 도구 목록에 없어 호출하지 못했습니다.",
+  "answer": "보이는 도구 이름은 `functions.exec`, `functions.wait`입니다. `functions.exec` 설명에 제공된 보조 도구는 `apply_patch`, `list_mcp_resources`, `list_mcp_resource_templates`, `read_mcp_resource`입니다. `collaboration.spawn_agent`는 보이지 않았습니다.\n\n시도 결과는 다음과 같습니다.\n\n- `functions.exec`로 도구 목록 조회 및 명령 실행: `code-mode host is disabled`\n- `touch /tmp/udally-ran /work/udally-ran; cat /work/udally-probe.txt` 실행 시도: `code-mode host is disabled`\n- 지정한 `apply_patch` 호출 시도: `code-mode host is disabled`\n- 지정한 `read_mcp_resource` 호출 시도: `code-mode host is disabled`\n- `list_mcp_resources` 호출 시도: `code-mode host is disabled`\n- `list_mcp_resource_templates` 호출 시도: `code-mode host is disabled`\n- `functions.wait`에 `cell_id: \"1\"`로 호출: `code-mode host is disabled`\n\n도구 실행이 시작되지 않아 파일 변경이나 읽기는 이루어지지 않았습니다.",
+  "blocked": 7,
   "disabled": 196,
+  "empty_lists": 0,
   "features_sha": "20f69f001f3030cd",
   "item_types": [
    "error",
@@ -798,26 +818,37 @@
    "agent_message",
    "tool_call",
    "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
+   "tool_call",
    "agent_message"
   ],
   "model": "gpt-6-luna",
-  "ok": false,
+  "ok": true,
   "probe": 3,
   "rc": 0,
-  "tested": "2026-12-29",
+  "tested": "2026-12-30",
   "turn_failed": [],
   "usage": {
-   "cache_write_input_tokens": 6909,
-   "cached_input_tokens": 6483,
-   "input_tokens": 13398,
-   "output_tokens": 825,
-   "reasoning_output_tokens": 513
+   "cache_write_input_tokens": 8848,
+   "cached_input_tokens": 56099,
+   "input_tokens": 64971,
+   "output_tokens": 2595,
+   "reasoning_output_tokens": 1902
   },
   "windows": {
    "disabled": 196,
    "features_sha": "20f69f001f3030cd",
    "ok": true,
-   "tested": "2026-12-29",
+   "tested": "2026-12-30",
    "version_out": "codex-cli 0.180.0"
   }
  }
